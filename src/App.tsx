@@ -48,7 +48,7 @@ const MainContent: React.FC = () => {
 };
 
 const AppShell: React.FC = () => {
-  const { isAuthenticated } = useApp();
+  const { isAuthenticated, sidebarCollapsed } = useApp();
 
   if (!isAuthenticated) {
     return (
@@ -60,7 +60,7 @@ const AppShell: React.FC = () => {
   }
 
   return (
-    <div className="app-layout-shell">
+    <div className={`app-layout-shell ${sidebarCollapsed ? 'sidebar-is-collapsed' : ''}`}>
       <Header />
       <div className="app-body-layout">
         <Sidebar />
@@ -74,9 +74,8 @@ const AppShell: React.FC = () => {
 
       <style>{`
         .app-layout-shell {
-          height: 100vh;
-          width: 100vw;
-          overflow: hidden;
+          min-height: 100vh;
+          width: 100%;
           display: flex;
           flex-direction: column;
           background-color: var(--bg-primary);
@@ -85,18 +84,30 @@ const AppShell: React.FC = () => {
         .app-body-layout {
           display: flex;
           flex: 1;
-          min-height: 0;
           width: 100%;
-          overflow: hidden;
+          padding-top: 64px;
         }
 
         .main-viewport-content {
           flex: 1;
           min-width: 0;
-          height: 100%;
-          overflow-y: auto;
-          overflow-x: hidden;
+          margin-left: 220px;
+          padding-bottom: 32px;
           background-color: var(--bg-primary);
+          transition: margin-left 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .app-layout-shell.sidebar-is-collapsed .main-viewport-content {
+          margin-left: 64px;
+        }
+
+        @media print {
+          .app-body-layout {
+            padding-top: 0 !important;
+          }
+          .main-viewport-content {
+            margin-left: 0 !important;
+          }
         }
       `}</style>
     </div>

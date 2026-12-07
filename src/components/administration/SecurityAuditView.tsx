@@ -1,12 +1,10 @@
 import React, { useState } from 'react';
 import {
   ShieldCheck,
-  Key,
   Search,
   Users,
   UserCheck,
   Activity,
-  Lock,
   CheckCircle,
   Clock,
   Cpu,
@@ -33,37 +31,6 @@ export const SecurityAuditView: React.FC = () => {
     FACULTY: 'role-pill-faculty',
     REVIEWER: 'role-pill-reviewer'
   };
-
-  const systemHealth = [
-    {
-      label: 'Login Security',
-      value: 'Healthy',
-      detail: 'Multi-factor authentication is active',
-      icon: <ShieldCheck size={20} />,
-      color: 'health-green'
-    },
-    {
-      label: 'Access Control',
-      value: 'Enforced',
-      detail: 'Role-based access is active for all users',
-      icon: <Lock size={20} />,
-      color: 'health-green'
-    },
-    {
-      label: 'Activity Logs',
-      value: 'Recording',
-      detail: 'All user actions are being logged',
-      icon: <Activity size={20} />,
-      color: 'health-green'
-    },
-    {
-      label: 'Paper Security',
-      value: 'Sealed',
-      detail: 'Encryption keys last rotated 18 Aug',
-      icon: <Key size={20} />,
-      color: 'health-indigo'
-    }
-  ];
 
   const friendlyAction = (action: string) => {
     const map: Record<string, string> = {
@@ -120,23 +87,7 @@ export const SecurityAuditView: React.FC = () => {
 
       {/* ── AUDIT LOG TAB ── */}
       {adminSubTab === 'audit' && (
-        <>
-          {/* System Health Cards */}
-          <div className="health-grid">
-            {systemHealth.map((item, idx) => (
-              <div key={idx} className={`health-card ${item.color}`}>
-                <div className="health-card-top">
-                  <div className="health-icon-wrap">{item.icon}</div>
-                  <span className="health-status-pill">✓ {item.value}</span>
-                </div>
-                <div className="health-label">{item.label}</div>
-                <div className="health-detail">{item.detail}</div>
-              </div>
-            ))}
-          </div>
-
-          {/* Activity Log Table */}
-          <div className="card-panel" style={{ marginTop: '24px' }}>
+        <div className="card-panel">
             <div className="card-panel-header">
               <div className="panel-title">
                 <Clock size={16} className="text-blue-600" />
@@ -212,7 +163,6 @@ export const SecurityAuditView: React.FC = () => {
               </table>
             </div>
           </div>
-        </>
       )}
 
       {/* ── USERS TAB ── */}
@@ -418,86 +368,6 @@ export const SecurityAuditView: React.FC = () => {
           margin: 0 auto;
         }
 
-        /* Health Cards */
-        .health-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 16px;
-          margin-bottom: 4px;
-        }
-
-        .health-card {
-          background: var(--bg-secondary);
-          border: 1px solid var(--border-color);
-          border-radius: var(--radius-lg);
-          padding: 20px;
-          box-shadow: var(--shadow-sm);
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-          transition: box-shadow 0.15s ease;
-        }
-
-        .health-card:hover {
-          box-shadow: var(--shadow-md);
-        }
-
-        .health-card-top {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 4px;
-        }
-
-        .health-icon-wrap {
-          width: 38px;
-          height: 38px;
-          border-radius: 10px;
-          display: flex;
-          align-items: center;
-          justify-content: center;
-        }
-
-        .health-green .health-icon-wrap {
-          background: var(--success-bg);
-          color: var(--success);
-          border: 1px solid var(--success-border);
-        }
-
-        .health-indigo .health-icon-wrap {
-          background: rgba(99, 102, 241, 0.1);
-          color: #6366f1;
-          border: 1px solid rgba(99, 102, 241, 0.2);
-        }
-
-        .health-status-pill {
-          font-size: 11px;
-          font-weight: 700;
-          color: var(--success);
-          background: var(--success-bg);
-          border: 1px solid var(--success-border);
-          border-radius: var(--radius-full);
-          padding: 2px 8px;
-        }
-
-        .health-indigo .health-status-pill {
-          color: #6366f1;
-          background: rgba(99, 102, 241, 0.1);
-          border-color: rgba(99, 102, 241, 0.3);
-        }
-
-        .health-label {
-          font-size: 14px;
-          font-weight: 700;
-          color: var(--text-primary);
-        }
-
-        .health-detail {
-          font-size: 12px;
-          color: var(--text-muted);
-          line-height: 1.4;
-        }
-
         /* Log Search */
         .log-search-box {
           display: flex;
@@ -684,7 +554,6 @@ export const SecurityAuditView: React.FC = () => {
         .text-muted { color: var(--text-muted); }
 
         @media (max-width: 1024px) {
-          .health-grid { grid-template-columns: repeat(2, 1fr); }
           .users-grid { grid-template-columns: 1fr; }
         }
       `}</style>
