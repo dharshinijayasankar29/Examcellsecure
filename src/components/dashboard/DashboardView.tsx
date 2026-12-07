@@ -12,17 +12,19 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Breadcrumb } from '../common/Breadcrumb';
-import { mockExaminations } from '../../mock/mockData';
 
 export const DashboardView: React.FC = () => {
-  const { user, setActiveTab, questions } = useApp();
+  const { user, setActiveTab, questions, subjects, examinations, allPapers, paper, backendConnected, setIsAddSubjectModalOpen } = useApp();
   const [examSearch, setExamSearch] = useState('');
 
-  const filteredExams = mockExaminations.filter(
+  const filteredExams = examinations.filter(
     (e) =>
       e.subjectName.toLowerCase().includes(examSearch.toLowerCase()) ||
       e.subjectCode.toLowerCase().includes(examSearch.toLowerCase())
   );
+
+  const pendingReviewsCount = allPapers.filter((p) => p.status === 'Under Review').length;
+  const lockedPapersCount = allPapers.filter((p) => p.status === 'Locked' || p.status === 'Approved').length;
 
   return (
     <div className="dashboard-container">
@@ -38,6 +40,9 @@ export const DashboardView: React.FC = () => {
           </p>
         </div>
         <div className="welcome-actions">
+          <button className="btn-secondary" onClick={() => setIsAddSubjectModalOpen(true)}>
+            + Add Subject
+          </button>
           <button className="btn-primary" onClick={() => setActiveTab('exam-papers')}>
             <Sparkles size={15} /> Open Paper Workspace
           </button>
@@ -53,9 +58,9 @@ export const DashboardView: React.FC = () => {
               <FileSpreadsheet size={18} />
             </div>
           </div>
-          <div className="kpi-value">12</div>
+          <div className="kpi-value">{examinations.length}</div>
           <div className="kpi-context context-neutral">
-            <span>4 Scheduled for Nov/Dec 2026</span>
+            <span>{backendConnected ? 'Synced with Appwrite DB' : '4 Scheduled for Nov/Dec 2026'}</span>
           </div>
         </div>
 
@@ -66,9 +71,9 @@ export const DashboardView: React.FC = () => {
               <Database size={18} />
             </div>
           </div>
-          <div className="kpi-value">2,486</div>
+          <div className="kpi-value">{questions.length}</div>
           <div className="kpi-context context-positive">
-            <span>+32 added this week</span>
+            <span>Live repository items</span>
           </div>
         </div>
 
@@ -79,9 +84,9 @@ export const DashboardView: React.FC = () => {
               <Clock size={18} />
             </div>
           </div>
-          <div className="kpi-value">08</div>
+          <div className="kpi-value">{String(pendingReviewsCount).padStart(2, '0')}</div>
           <div className="kpi-context context-warning">
-            <span>2 papers require 2nd signoff</span>
+            <span>Awaiting reviewer signoff</span>
           </div>
         </div>
 
@@ -92,9 +97,9 @@ export const DashboardView: React.FC = () => {
               <CheckCircle size={18} />
             </div>
           </div>
-          <div className="kpi-value">24</div>
+          <div className="kpi-value">{String(lockedPapersCount).padStart(2, '0')}</div>
           <div className="kpi-context context-positive">
-            <span>🔒 Tamper-evident sealed</span>
+            <span>Tamper-evident sealed</span>
           </div>
         </div>
       </div>
@@ -106,7 +111,11 @@ export const DashboardView: React.FC = () => {
             <Layers size={18} className="text-blue-600" />
             <h3>Active Exam Workflow Pipeline</h3>
           </div>
-          <span className="text-muted text-xs">Subject: CS3501 - Theory of Computation</span>
+          <span className="text-muted text-xs">
+            {paper.subjectCode
+              ? `Active Paper: ${paper.subjectCode} - ${paper.subjectName}`
+              : `${subjects.length} Subjects Registered`}
+          </span>
         </div>
         <div className="card-panel-body">
           <div className="workflow-stepper">

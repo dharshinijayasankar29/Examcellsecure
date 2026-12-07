@@ -8,56 +8,24 @@ import {
   Activity,
   Lock,
   CheckCircle,
-  Clock
+  Clock,
+  Cpu,
+  RefreshCw
 } from 'lucide-react';
 import { Breadcrumb } from '../common/Breadcrumb';
-import { mockAuditLogs } from '../../mock/mockData';
+import { useApp } from '../../context/AppContext';
 
 export const SecurityAuditView: React.FC = () => {
-  const [adminSubTab, setAdminSubTab] = useState<'audit' | 'users'>('audit');
+  const { auditLogs, usersList, aiConfig, setAiConfig, aiStatus, refreshAiStatus, saveGlobalAiConfig, addToast, backendConnected } = useApp();
+  const [adminSubTab, setAdminSubTab] = useState<'audit' | 'users' | 'ai'>('audit');
   const [logFilter, setLogFilter] = useState('');
 
-  const filteredLogs = mockAuditLogs.filter(
+  const filteredLogs = auditLogs.filter(
     (log) =>
       log.user.toLowerCase().includes(logFilter.toLowerCase()) ||
       log.action.toLowerCase().includes(logFilter.toLowerCase()) ||
       log.objectRef.toLowerCase().includes(logFilter.toLowerCase())
   );
-
-  const mockUsers = [
-    {
-      id: 'USR-01',
-      name: 'Dr. Dharshini J',
-      email: 'dharshini@university.edu',
-      role: 'ADMIN',
-      dept: 'Exam Cell',
-      status: 'Active'
-    },
-    {
-      id: 'USR-02',
-      name: 'Prof. K. Ramanathan',
-      email: 'ramanathan@university.edu',
-      role: 'HOD',
-      dept: 'Computer Science',
-      status: 'Active'
-    },
-    {
-      id: 'USR-03',
-      name: 'Dr. S. Anitha',
-      email: 'anitha@university.edu',
-      role: 'FACULTY',
-      dept: 'Computer Science',
-      status: 'Active'
-    },
-    {
-      id: 'USR-04',
-      name: 'Dr. V. Rajesh',
-      email: 'rajesh@university.edu',
-      role: 'REVIEWER',
-      dept: 'External Audit Board',
-      status: 'Active'
-    }
-  ];
 
   const roleColors: Record<string, string> = {
     ADMIN: 'role-pill-admin',
@@ -140,6 +108,12 @@ export const SecurityAuditView: React.FC = () => {
             onClick={() => setAdminSubTab('users')}
           >
             <Users size={15} /> Manage Users
+          </button>
+          <button
+            className={`subnav-btn ${adminSubTab === 'ai' ? 'active' : ''}`}
+            onClick={() => setAdminSubTab('ai')}
+          >
+            <Cpu size={15} /> AI Model &amp; Cloud Fallback
           </button>
         </div>
       </div>
@@ -250,12 +224,12 @@ export const SecurityAuditView: React.FC = () => {
               <h3>Staff Directory</h3>
             </div>
             <span className="badge badge-success">
-              <UserCheck size={12} /> {mockUsers.length} Active Users
+              <UserCheck size={12} /> {usersList.length} Active Users ({backendConnected ? 'Appwrite' : 'Local'})
             </span>
           </div>
 
           <div className="users-grid">
-            {mockUsers.map((u) => (
+            {usersList.map((u) => (
               <div key={u.id} className="user-card">
                 <div className="user-card-top">
                   <div className="user-avatar-initials">
@@ -274,13 +248,165 @@ export const SecurityAuditView: React.FC = () => {
                   <span className={`role-pill ${roleColors[u.role] || 'role-pill-default'}`}>
                     {u.role}
                   </span>
-                  <span className="user-dept">{u.dept}</span>
+                  <span className="user-dept">{u.department}</span>
                   <span className="badge badge-success" style={{ marginLeft: 'auto' }}>
                     ✓ Active
                   </span>
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* ── AI MODEL & CLOUD FALLBACK TAB ── */}
+      {adminSubTab === 'ai' && (
+        <div className="card-panel">
+          <div className="card-panel-header">
+            <div className="panel-title">
+              <Cpu size={16} className="text-blue-600" />
+              <h3>Online Shared AI &amp; Local AI Agent Configuration</h3>
+            </div>
+            <button
+              className="btn-secondary"
+              onClick={async () => {
+                await refreshAiStatus();
+                addToast('Refreshed Online AI & Local Agent status.', 'info');
+              }}
+            >
+              <RefreshCw size={14} /> Test Connection
+            </button>
+          </div>
+
+          <div style={{ padding: '20px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <h4 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                1. Online Shared AI (Works for All Users)
+              </h4>
+              <div className="badge badge-success" style={{ width: 'fit-content' }}>
+                {aiStatus?.cloudFallback?.anyReady
+                  ? `Online AI Ready (${aiConfig.cloudProvider.toUpperCase()}${aiStatus.cloudFallback.configured.zeroKeyOnline ? ' + Free Cloud' : ''})`
+                  : 'Configure Online Key or Enable Free Cloud'}
+              </div>
+
+              <label style={{ fontSize: '12px', fontWeight: 600 }}>
+                AI Routing Mode
+                <select
+                  className="filter-select"
+                  style={{ width: '100%', marginTop: '4px' }}
+                  value={aiConfig.mode}
+                  onChange={(e) => setAiConfig((p) => ({ ...p, mode: e.target.value as any }))}
+                >
+                  <option value="online-first">Online AI First (All Users) → Local Agent Fallback</option>
+                  <option value="online-only">Online AI Only (All Users)</option>
+                  <option value="local-first">Local AI Agent (Ollama) First → Online AI</option>
+                  <option value="local-agent">Local AI Agent Only (Ollama)</option>
+                </select>
+              </label>
+
+              <label style={{ fontSize: '12px', fontWeight: 600 }}>
+                Preferred Online Cloud Provider
+                <select
+                  className="filter-select"
+                  style={{ width: '100%', marginTop: '4px' }}
+                  value={aiConfig.cloudProvider}
+                  onChange={(e) => setAiConfig((p) => ({ ...p, cloudProvider: e.target.value as any }))}
+                >
+                  <option value="groq">Groq Free Tier (llama-3.3-70b-versatile)</option>
+                  <option value="gemini">Google Gemini Free Tier (gemini-2.0-flash)</option>
+                  <option value="openrouter">OpenRouter Free Models (qwen-2.5-72b:free)</option>
+                </select>
+              </label>
+
+              <label style={{ fontSize: '12px', fontWeight: 600 }}>
+                Groq API Key (Shared on Server)
+                <input
+                  type="password"
+                  placeholder="gsk_... (or set GROQ_API_KEY in .env)"
+                  className="filter-select"
+                  style={{ width: '100%', marginTop: '4px' }}
+                  value={aiConfig.groqApiKey || ''}
+                  onChange={(e) => setAiConfig((p) => ({ ...p, groqApiKey: e.target.value }))}
+                />
+              </label>
+
+              <label style={{ fontSize: '12px', fontWeight: 600 }}>
+                Gemini API Key (Shared on Server)
+                <input
+                  type="password"
+                  placeholder="AIza... (or set GEMINI_API_KEY in .env)"
+                  className="filter-select"
+                  style={{ width: '100%', marginTop: '4px' }}
+                  value={aiConfig.geminiApiKey || ''}
+                  onChange={(e) => setAiConfig((p) => ({ ...p, geminiApiKey: e.target.value }))}
+                />
+              </label>
+
+              <label style={{ fontSize: '12px', fontWeight: 600 }}>
+                OpenRouter API Key (Shared on Server)
+                <input
+                  type="password"
+                  placeholder="sk-or-... (or set OPENROUTER_API_KEY in .env)"
+                  className="filter-select"
+                  style={{ width: '100%', marginTop: '4px' }}
+                  value={aiConfig.openrouterApiKey || ''}
+                  onChange={(e) => setAiConfig((p) => ({ ...p, openrouterApiKey: e.target.value }))}
+                />
+              </label>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <h4 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                2. Local AI Agent (Optional Ollama / Intranet Agent)
+              </h4>
+              <div className="badge badge-info" style={{ width: 'fit-content' }}>
+                {aiStatus?.ollama?.online
+                  ? `Local Agent Online (${aiStatus.ollama.installedModels.join(', ') || 'No models pulled yet'})`
+                  : 'Local Agent offline (Online AI will handle all requests)'}
+              </div>
+
+              <label style={{ fontSize: '12px', fontWeight: 600 }}>
+                Local AI Agent URL (Ollama)
+                <input
+                  type="text"
+                  className="filter-select"
+                  style={{ width: '100%', marginTop: '4px' }}
+                  value={aiConfig.ollamaBaseUrl}
+                  onChange={(e) => setAiConfig((p) => ({ ...p, ollamaBaseUrl: e.target.value }))}
+                />
+              </label>
+
+              <label style={{ fontSize: '12px', fontWeight: 600 }}>
+                Local Agent Model Name
+                <input
+                  type="text"
+                  className="filter-select"
+                  style={{ width: '100%', marginTop: '4px' }}
+                  value={aiConfig.ollamaModel}
+                  onChange={(e) => setAiConfig((p) => ({ ...p, ollamaModel: e.target.value }))}
+                />
+              </label>
+
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', fontWeight: 600, marginTop: '6px' }}>
+                <input
+                  type="checkbox"
+                  checked={aiConfig.enableZeroKeyOnline !== false}
+                  onChange={(e) => setAiConfig((p) => ({ ...p, enableZeroKeyOnline: e.target.checked }))}
+                />
+                <span>Enable Zero-Key Free Online AI Fallback when no API key is entered</span>
+              </label>
+
+              <button
+                className="btn-primary"
+                style={{ marginTop: 'auto' }}
+                onClick={async () => {
+                  await saveGlobalAiConfig(aiConfig);
+                  addToast('Global Online AI & Local Agent configuration saved for all users!', 'success');
+                }}
+              >
+                Save &amp; Sync AI Settings for All Users
+              </button>
+            </div>
           </div>
         </div>
       )}

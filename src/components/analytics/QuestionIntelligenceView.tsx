@@ -1,8 +1,27 @@
 import React from 'react';
 import { PieChart } from 'lucide-react';
 import { Breadcrumb } from '../common/Breadcrumb';
+import { useApp } from '../../context/AppContext';
 
 export const QuestionIntelligenceView: React.FC = () => {
+  const { questions, subjects } = useApp();
+  const total = questions.length;
+  const pct = (n: number) => (total === 0 ? 0 : Math.round((n / total) * 100));
+
+  const easyCount = questions.filter((q) => q.difficulty === 'Easy').length;
+  const modCount = questions.filter((q) => q.difficulty === 'Moderate').length;
+  const hardCount = questions.filter((q) => q.difficulty === 'Hard').length;
+
+  const impCount = questions.filter((q) => q.importance === 'Important').length;
+  const modImpCount = questions.filter((q) => q.importance === 'Moderate').length;
+  const rareCount = questions.filter((q) => q.importance === 'Rare').length;
+
+  const k1 = pct(questions.filter((q) => q.bloom === 'Remember').length);
+  const k2 = pct(questions.filter((q) => q.bloom === 'Understand').length);
+  const k3 = pct(questions.filter((q) => q.bloom === 'Apply').length);
+  const k4 = pct(questions.filter((q) => q.bloom === 'Analyze').length);
+  const k5 = pct(questions.filter((q) => q.bloom === 'Evaluate' || q.bloom === 'Create').length);
+
   return (
     <div className="analytics-container">
       <Breadcrumb />
@@ -14,7 +33,7 @@ export const QuestionIntelligenceView: React.FC = () => {
             Question Intelligence & Cognitive Analytics
           </h2>
           <p className="page-subtitle">
-            Statistical distribution of cognitive complexity, difficulty levels, and course outcome coverage.
+            Live distribution of cognitive complexity, difficulty levels, and course outcome coverage across {subjects.length} subjects.
           </p>
         </div>
       </div>
@@ -23,25 +42,25 @@ export const QuestionIntelligenceView: React.FC = () => {
       <div className="analytics-kpi-grid">
         <div className="card-panel p-4">
           <span className="text-xs text-muted font-bold uppercase">Total Question Pool</span>
-          <div className="text-2xl font-extrabold text-primary mt-1">2,486</div>
-          <span className="text-xs text-green-600 font-semibold mt-1 block">✓ 100% Syllabus Coverage</span>
+          <div className="text-2xl font-extrabold text-primary mt-1">{total}</div>
+          <span className="text-xs text-green-600 font-semibold mt-1 block">Across {subjects.length} Subjects</span>
         </div>
 
         <div className="card-panel p-4">
           <span className="text-xs text-muted font-bold uppercase">Important Questions</span>
-          <div className="text-2xl font-extrabold text-primary mt-1">1,042 (42%)</div>
+          <div className="text-2xl font-extrabold text-primary mt-1">{impCount} ({pct(impCount)}%)</div>
           <span className="text-xs text-muted block mt-1">Core exam topics</span>
         </div>
 
         <div className="card-panel p-4">
           <span className="text-xs text-muted font-bold uppercase">Moderate Frequency</span>
-          <div className="text-2xl font-extrabold text-primary mt-1">932 (37%)</div>
+          <div className="text-2xl font-extrabold text-primary mt-1">{modImpCount} ({pct(modImpCount)}%)</div>
           <span className="text-xs text-muted block mt-1">Application problems</span>
         </div>
 
         <div className="card-panel p-4">
           <span className="text-xs text-muted font-bold uppercase">Rare / High Difficulty</span>
-          <div className="text-2xl font-extrabold text-primary mt-1">512 (21%)</div>
+          <div className="text-2xl font-extrabold text-primary mt-1">{rareCount} ({pct(rareCount)}%)</div>
           <span className="text-xs text-muted block mt-1">Analytical & proofs</span>
         </div>
       </div>
@@ -56,31 +75,31 @@ export const QuestionIntelligenceView: React.FC = () => {
           <div className="chart-body">
             <div className="chart-bar-item">
               <div className="bar-label-row">
-                <span>Easy (21%)</span>
-                <span>522 Questions</span>
+                <span>Easy ({pct(easyCount)}%)</span>
+                <span>{easyCount} Questions</span>
               </div>
               <div className="bar-track">
-                <div className="bar-fill bg-emerald-500" style={{ width: '21%' }}></div>
+                <div className="bar-fill bg-emerald-500" style={{ width: `${pct(easyCount)}%` }}></div>
               </div>
             </div>
 
             <div className="chart-bar-item">
               <div className="bar-label-row">
-                <span>Moderate (54%)</span>
-                <span>1,342 Questions</span>
+                <span>Moderate ({pct(modCount)}%)</span>
+                <span>{modCount} Questions</span>
               </div>
               <div className="bar-track">
-                <div className="bar-fill bg-amber-500" style={{ width: '54%' }}></div>
+                <div className="bar-fill bg-amber-500" style={{ width: `${pct(modCount)}%` }}></div>
               </div>
             </div>
 
             <div className="chart-bar-item">
               <div className="bar-label-row">
-                <span>Hard (25%)</span>
-                <span>622 Questions</span>
+                <span>Hard ({pct(hardCount)}%)</span>
+                <span>{hardCount} Questions</span>
               </div>
               <div className="bar-track">
-                <div className="bar-fill bg-red-500" style={{ width: '25%' }}></div>
+                <div className="bar-fill bg-red-500" style={{ width: `${pct(hardCount)}%` }}></div>
               </div>
             </div>
           </div>
@@ -93,24 +112,24 @@ export const QuestionIntelligenceView: React.FC = () => {
           </div>
           <div className="chart-body">
             <div className="chart-bar-item">
-              <div className="bar-label-row"><span>Remember (K1)</span><span>12%</span></div>
-              <div className="bar-track"><div className="bar-fill bg-blue-400" style={{ width: '12%' }}></div></div>
+              <div className="bar-label-row"><span>Remember (K1)</span><span>{k1}%</span></div>
+              <div className="bar-track"><div className="bar-fill bg-blue-400" style={{ width: `${k1}%` }}></div></div>
             </div>
             <div className="chart-bar-item">
-              <div className="bar-label-row"><span>Understand (K2)</span><span>22%</span></div>
-              <div className="bar-track"><div className="bar-fill bg-indigo-400" style={{ width: '22%' }}></div></div>
+              <div className="bar-label-row"><span>Understand (K2)</span><span>{k2}%</span></div>
+              <div className="bar-track"><div className="bar-fill bg-indigo-400" style={{ width: `${k2}%` }}></div></div>
             </div>
             <div className="chart-bar-item">
-              <div className="bar-label-row"><span>Apply (K3)</span><span>28%</span></div>
-              <div className="bar-track"><div className="bar-fill bg-indigo-600" style={{ width: '28%' }}></div></div>
+              <div className="bar-label-row"><span>Apply (K3)</span><span>{k3}%</span></div>
+              <div className="bar-track"><div className="bar-fill bg-indigo-600" style={{ width: `${k3}%` }}></div></div>
             </div>
             <div className="chart-bar-item">
-              <div className="bar-label-row"><span>Analyze (K4)</span><span>24%</span></div>
-              <div className="bar-track"><div className="bar-fill bg-purple-600" style={{ width: '24%' }}></div></div>
+              <div className="bar-label-row"><span>Analyze (K4)</span><span>{k4}%</span></div>
+              <div className="bar-track"><div className="bar-fill bg-purple-600" style={{ width: `${k4}%` }}></div></div>
             </div>
             <div className="chart-bar-item">
-              <div className="bar-label-row"><span>Evaluate & Create (K5/K6)</span><span>14%</span></div>
-              <div className="bar-track"><div className="bar-fill bg-pink-600" style={{ width: '14%' }}></div></div>
+              <div className="bar-label-row"><span>Evaluate & Create (K5/K6)</span><span>{k5}%</span></div>
+              <div className="bar-track"><div className="bar-fill bg-pink-600" style={{ width: `${k5}%` }}></div></div>
             </div>
           </div>
         </div>

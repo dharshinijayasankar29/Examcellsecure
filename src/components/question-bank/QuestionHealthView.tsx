@@ -16,173 +16,20 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Breadcrumb } from '../common/Breadcrumb';
-import { mockUnitHealth, mockSubjects } from '../../mock/mockData';
 import type { UnitHealth } from '../../types';
 
-// Subject-specific health diagnostic dataset
-const subjectHealthData: Record<string, UnitHealth[]> = {
-  CS3501: mockUnitHealth,
-  CS3492: [
-    {
-      unit: 1,
-      title: 'Relational Model & ER Diagrams',
-      totalQuestions: 46,
-      healthScore: 91,
-      status: 'Healthy',
-      issues: [],
-      recommendations: ['Maintain strong coverage of ER-to-Relational mapping problems.']
-    },
-    {
-      unit: 2,
-      title: 'SQL & Advanced Querying',
-      totalQuestions: 54,
-      healthScore: 96,
-      status: 'Healthy',
-      issues: [],
-      recommendations: ['Optimal balance across complex nested queries, triggers, and joins.']
-    },
-    {
-      unit: 3,
-      title: 'Normalization & Functional Dependencies',
-      totalQuestions: 28,
-      healthScore: 68,
-      status: 'Weak',
-      issues: [
-        'Low ratio of BCNF vs 3NF decomposition questions.',
-        'Missing multi-valued dependency (4NF) numerical problems.'
-      ],
-      recommendations: ['Generate 5 new hard-level questions for Lossless Join & Dependency Preservation.']
-    },
-    {
-      unit: 4,
-      title: 'Transaction Processing & Concurrency Control',
-      totalQuestions: 37,
-      healthScore: 76,
-      status: 'Needs Attention',
-      issues: [
-        'Need more scenario-based questions on Strict 2PL and Deadlock recovery.',
-        'Limited questions on Timestamp Ordering protocol.'
-      ],
-      recommendations: ['Add 4 Part-B analytical questions covering Serializable Schedules.']
-    },
-    {
-      unit: 5,
-      title: 'NoSQL & Distributed Databases',
-      totalQuestions: 50,
-      healthScore: 84,
-      status: 'Healthy',
-      issues: ['Slightly lower count of CAP theorem application questions.'],
-      recommendations: ['Add 3 questions on MongoDB aggregation pipelines & Sharding.']
-    }
-  ],
-  CS3591: [
-    {
-      unit: 1,
-      title: 'Physical Layer & Data Link Controls',
-      totalQuestions: 40,
-      healthScore: 90,
-      status: 'Healthy',
-      issues: [],
-      recommendations: ['Strong pool of CRC and Hamming code calculation questions.']
-    },
-    {
-      unit: 2,
-      title: 'Medium Access & Wireless Networks',
-      totalQuestions: 36,
-      healthScore: 85,
-      status: 'Healthy',
-      issues: ['Minor gap in CSMA/CA binary exponential backoff questions.'],
-      recommendations: ['Include 3 additional numericals on sliding window protocol efficiency.']
-    },
-    {
-      unit: 3,
-      title: 'Network Layer & Routing Protocols',
-      totalQuestions: 26,
-      healthScore: 64,
-      status: 'Weak',
-      issues: [
-        'Shortage of CIDR subnetting and supernetting numericals.',
-        'Limited Link State vs Distance Vector comparison proofs.'
-      ],
-      recommendations: ['Add 6 high-rigor questions for Dijkstra routing & IPv6 transition.']
-    },
-    {
-      unit: 4,
-      title: 'Transport Layer Protocols (TCP/UDP)',
-      totalQuestions: 38,
-      healthScore: 79,
-      status: 'Needs Attention',
-      issues: ['Low proportion of TCP congestion control slow-start graph problems.'],
-      recommendations: ['Generate 4 analytical questions on AIMD and TCP Reno vs Tahoe.']
-    },
-    {
-      unit: 5,
-      title: 'Application Layer & Network Security',
-      totalQuestions: 42,
-      healthScore: 93,
-      status: 'Healthy',
-      issues: [],
-      recommendations: ['Well-distributed questions covering DNS, SMTP, RSA and TLS handshake.']
-    }
-  ],
-  CS3401: [
-    {
-      unit: 1,
-      title: 'Software Process Models & Agile',
-      totalQuestions: 32,
-      healthScore: 94,
-      status: 'Healthy',
-      issues: [],
-      recommendations: ['Comprehensive question bank across Scrum, Kanban, and Waterfall models.']
-    },
-    {
-      unit: 2,
-      title: 'Requirements Engineering & Modeling',
-      totalQuestions: 28,
-      healthScore: 86,
-      status: 'Healthy',
-      issues: ['Few questions testing Use-Case narrative specifications.'],
-      recommendations: ['Add 2 case study questions on DFD level-2 modeling.']
-    },
-    {
-      unit: 3,
-      title: 'Architectural & Component Design',
-      totalQuestions: 22,
-      healthScore: 71,
-      status: 'Needs Attention',
-      issues: ['Under-represented Microservices and Event-Driven architecture patterns.'],
-      recommendations: ['Upload 4 design pattern questions (Factory, Observer, Singleton).']
-    },
-    {
-      unit: 4,
-      title: 'Software Testing & Verification',
-      totalQuestions: 18,
-      healthScore: 62,
-      status: 'Weak',
-      issues: [
-        'Critical shortage of Basis Path testing and Cyclomatic complexity problems.',
-        'Zero mutation testing questions.'
-      ],
-      recommendations: ['Generate 5 Part-B questions for Control Flow Graph and Boundary Value Analysis.']
-    },
-    {
-      unit: 5,
-      title: 'Project Management & DevOps',
-      totalQuestions: 20,
-      healthScore: 87,
-      status: 'Healthy',
-      issues: [],
-      recommendations: ['Good coverage of COCOMO II estimation and CI/CD pipelines.']
-    }
-  ]
-};
-
 export const QuestionHealthView: React.FC = () => {
-  const { setActiveTab, addToast } = useApp();
-  const [selectedSubjectCode, setSelectedSubjectCode] = useState<string>(mockSubjects[0].code);
+  const { setActiveTab, addToast, subjects, questions, setIsAddSubjectModalOpen } = useApp();
+  const [selectedSubjectCode, setSelectedSubjectCode] = useState<string>(subjects[0]?.code || '');
   const [isSearchDropdownOpen, setIsSearchDropdownOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!selectedSubjectCode && subjects.length > 0) {
+      setSelectedSubjectCode(subjects[0].code);
+    }
+  }, [subjects, selectedSubjectCode]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -198,15 +45,14 @@ export const QuestionHealthView: React.FC = () => {
   }, [isSearchDropdownOpen]);
 
   const selectedSubject = useMemo(
-    () => mockSubjects.find((s) => s.code === selectedSubjectCode) || mockSubjects[0],
-    [selectedSubjectCode]
+    () => subjects.find((s) => s.code === selectedSubjectCode) || subjects[0] || null,
+    [subjects, selectedSubjectCode]
   );
 
-  // Filter subjects based on query
   const filteredSubjects = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return mockSubjects;
-    return mockSubjects.filter(
+    if (!q) return subjects;
+    return subjects.filter(
       (s) =>
         s.code.toLowerCase().includes(q) ||
         s.name.toLowerCase().includes(q) ||
@@ -214,24 +60,64 @@ export const QuestionHealthView: React.FC = () => {
         `sem ${s.semester}`.includes(q) ||
         `semester ${s.semester}`.includes(q)
     );
-  }, [searchQuery]);
+  }, [subjects, searchQuery]);
+
+  const computeUnitHealthForSubject = (subCode: string): UnitHealth[] => {
+    const sub = subjects.find((s) => s.code === subCode);
+    if (!sub) return [];
+    const subQuestions = questions.filter((q) => q.subjectCode === sub.code);
+    return sub.units.map((unit) => {
+      const unitQs = subQuestions.filter((q) => q.unit === unit.number);
+      const count = unitQs.length;
+      const hasEasy = unitQs.some((q) => q.difficulty === 'Easy');
+      const hasMod = unitQs.some((q) => q.difficulty === 'Moderate');
+      const hasHard = unitQs.some((q) => q.difficulty === 'Hard');
+
+      const issues: string[] = [];
+      const recommendations: string[] = [];
+
+      if (count === 0) {
+        issues.push('No questions uploaded yet for this unit.');
+        recommendations.push('Upload or generate questions for this unit.');
+      } else {
+        if (!hasEasy) issues.push('Missing Easy (2M) short-answer questions.');
+        if (!hasMod) issues.push('Missing Moderate application questions.');
+        if (!hasHard) issues.push('Missing Hard analytical/proof questions.');
+      }
+
+      const healthScore =
+        count === 0
+          ? 20
+          : Math.min(
+              100,
+              40 + Math.min(30, count * 6) + (hasEasy ? 10 : 0) + (hasMod ? 10 : 0) + (hasHard ? 10 : 0)
+            );
+      const status: UnitHealth['status'] =
+        healthScore >= 80 ? 'Healthy' : healthScore >= 55 ? 'Needs Attention' : 'Weak';
+
+      if (recommendations.length === 0) {
+        recommendations.push('Unit pool is balanced across Easy, Moderate, and Hard levels.');
+      }
+
+      return {
+        unit: unit.number,
+        title: unit.name,
+        totalQuestions: count,
+        healthScore,
+        status,
+        issues,
+        recommendations
+      };
+    });
+  };
 
   const currentUnitHealth = useMemo<UnitHealth[]>(() => {
-    if (subjectHealthData[selectedSubjectCode]) {
-      return subjectHealthData[selectedSubjectCode];
-    }
-    return selectedSubject.units.map((unit) => ({
-      unit: unit.number,
-      title: unit.name,
-      totalQuestions: 30,
-      healthScore: 85,
-      status: 'Healthy',
-      issues: [],
-      recommendations: ['Question coverage matches curriculum guidelines.']
-    }));
-  }, [selectedSubjectCode, selectedSubject]);
+    if (!selectedSubject) return [];
+    return computeUnitHealthForSubject(selectedSubject.code);
+  }, [selectedSubject, questions, subjects]);
 
   const handleImproveUnit = (unitNumber: number) => {
+    if (!selectedSubject) return;
     addToast(
       `Triggered AI question generation recommendation for ${selectedSubject.code} Unit ${unitNumber}. Redirecting to AI Generator...`,
       'info'
@@ -269,6 +155,7 @@ export const QuestionHealthView: React.FC = () => {
         <button
           className="btn-secondary"
           onClick={() =>
+            selectedSubject &&
             addToast(`Re-running unit health diagnostic scans for ${selectedSubject.code}...`, 'success')
           }
         >
@@ -294,9 +181,15 @@ export const QuestionHealthView: React.FC = () => {
             >
               <div className="trigger-left">
                 <Search size={16} className="trigger-search-icon" />
-                <span className="trigger-code-tag">{selectedSubject.code}</span>
-                <span className="trigger-subject-name">{selectedSubject.name}</span>
-                <span className="trigger-dept-badge">Sem {selectedSubject.semester}</span>
+                {selectedSubject ? (
+                  <>
+                    <span className="trigger-code-tag">{selectedSubject.code}</span>
+                    <span className="trigger-subject-name">{selectedSubject.name}</span>
+                    <span className="trigger-dept-badge">Sem {selectedSubject.semester}</span>
+                  </>
+                ) : (
+                  <span className="trigger-subject-name">No subjects added yet</span>
+                )}
               </div>
               <div className="trigger-right">
                 <span className="trigger-hint-text">Search any subject</span>
@@ -312,7 +205,7 @@ export const QuestionHealthView: React.FC = () => {
                   <input
                     type="text"
                     className="popup-search-input"
-                    placeholder="Search by code (e.g. CS3501), subject name, dept..."
+                    placeholder="Search by code, subject name, dept..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     autoFocus
@@ -329,22 +222,29 @@ export const QuestionHealthView: React.FC = () => {
                 </div>
 
                 <div className="popup-results-meta">
-                  <span>Found {filteredSubjects.length} of {mockSubjects.length} subjects</span>
+                  <span>Found {filteredSubjects.length} of {subjects.length} subjects</span>
                 </div>
 
                 <div className="popup-subject-list">
                   {filteredSubjects.length === 0 ? (
                     <div className="no-results-box">
-                      <p>No subjects matching "<strong>{searchQuery}</strong>"</p>
-                      <span className="text-xs text-muted">Try searching by subject code or keyword</span>
+                      <p>No subjects added or matching "<strong>{searchQuery}</strong>"</p>
+                      <button
+                        type="button"
+                        className="btn-primary"
+                        style={{ marginTop: '8px' }}
+                        onClick={() => setIsAddSubjectModalOpen(true)}
+                      >
+                        + Add New Subject
+                      </button>
                     </div>
                   ) : (
                     filteredSubjects.map((sub) => {
                       const isSelected = sub.code === selectedSubjectCode;
-                      const healthUnits = subjectHealthData[sub.code] || [];
+                      const healthUnits = computeUnitHealthForSubject(sub.code);
                       const subAvg = healthUnits.length > 0
                         ? Math.round(healthUnits.reduce((acc, u) => acc + u.healthScore, 0) / healthUnits.length)
-                        : 85;
+                        : 0;
 
                       return (
                         <div
@@ -362,7 +262,7 @@ export const QuestionHealthView: React.FC = () => {
                             <div className="opt-details">
                               <span className="opt-title">{sub.name}</span>
                               <span className="opt-sub">
-                                {sub.department} • Semester {sub.semester} • {sub.totalQuestions} Questions
+                                {sub.department} • Semester {sub.semester} • {questions.filter((q) => q.subjectCode === sub.code).length} Questions
                               </span>
                             </div>
                           </div>
@@ -385,8 +285,8 @@ export const QuestionHealthView: React.FC = () => {
 
         {/* Quick Switch Action */}
         <div className="quick-switch-pills">
-          <span className="quick-label">Quick Presets:</span>
-          {mockSubjects.map((sub) => (
+          <span className="quick-label">Subjects:</span>
+          {subjects.map((sub) => (
             <button
               key={sub.code}
               type="button"
@@ -399,9 +299,28 @@ export const QuestionHealthView: React.FC = () => {
               {sub.code}
             </button>
           ))}
+          <button
+            type="button"
+            className="preset-chip-btn"
+            onClick={() => setIsAddSubjectModalOpen(true)}
+          >
+            + Add Subject
+          </button>
         </div>
       </div>
 
+      {!selectedSubject ? (
+        <div className="card-panel" style={{ padding: '40px', textAlign: 'center' }}>
+          <h3 style={{ marginBottom: '8px' }}>No Subjects Added Yet</h3>
+          <p className="text-muted" style={{ marginBottom: '16px' }}>
+            Add a subject and upload questions to view unit-level health diagnostics.
+          </p>
+          <button className="btn-primary" onClick={() => setIsAddSubjectModalOpen(true)}>
+            + Add First Subject
+          </button>
+        </div>
+      ) : (
+      <>
       {/* ── ACTIVE SUBJECT DIAGNOSTIC SUMMARY BAR ── */}
       <div className="active-subject-health-summary">
         <div className="summary-left">
@@ -515,6 +434,8 @@ export const QuestionHealthView: React.FC = () => {
           </div>
         ))}
       </div>
+      </>
+      )}
 
       <style>{`
         .health-container {

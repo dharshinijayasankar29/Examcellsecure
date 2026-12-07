@@ -23,7 +23,6 @@ import {
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { Breadcrumb } from '../common/Breadcrumb';
-import { mockBlueprint, mockSubjects } from '../../mock/mockData';
 
 interface ExamPart {
   id: string;
@@ -34,15 +33,23 @@ interface ExamPart {
 }
 
 export const BlueprintView: React.FC = () => {
-  const { setActiveTab, addToast } = useApp();
+  const { setActiveTab, addToast, subjects, questions, blueprint, saveBlueprint, setIsAddSubjectModalOpen } = useApp();
 
   // ── Subject selection state ────────────────────────────
-  const [selectedSubjectCode, setSelectedSubjectCode] = useState(mockSubjects[0].code);
+  const [selectedSubjectCode, setSelectedSubjectCode] = useState(
+    blueprint.subjectCode || subjects[0]?.code || ''
+  );
   const [subjectSearchQuery, setSubjectSearchQuery] = useState('');
   const [isSubjectDropdownOpen, setIsSubjectDropdownOpen] = useState(false);
 
+  useEffect(() => {
+    if (!selectedSubjectCode && subjects.length > 0) {
+      setSelectedSubjectCode(subjects[0].code);
+    }
+  }, [subjects, selectedSubjectCode]);
+
   // ── Exam Date state (Allows typing + theme calendar) ────
-  const [examDate, setExamDate] = useState('2026-11-14');
+  const [examDate, setExamDate] = useState(blueprint.examDate || new Date().toISOString().split('T')[0]);
   const [isCalendarOpen, setIsCalendarOpen] = useState(false);
   const calendarRef = useRef<HTMLDivElement>(null);
 
@@ -53,28 +60,44 @@ export const BlueprintView: React.FC = () => {
   }, [examDate]);
 
   const [calendarViewYear, setCalendarViewYear] = useState(parsedDate.getFullYear() || 2026);
-  const [calendarViewMonth, setCalendarViewMonth] = useState(parsedDate.getMonth() || 10); // 0-indexed (10 = Nov)
+  const [calendarViewMonth, setCalendarViewMonth] = useState(parsedDate.getMonth() || 0);
 
   // ── Exam Duration state (Allows typing + quick presets) ──
-  const [examDuration, setExamDuration] = useState('3 Hours');
+  const [examDuration, setExamDuration] = useState(blueprint.durationHours || '3 Hours');
 
-  // Selected subject object
+  // Selected subject object (safe fallback when no subjects exist yet)
   const selectedSubject = useMemo(
-    () => mockSubjects.find((s) => s.code === selectedSubjectCode) || mockSubjects[0],
-    [selectedSubjectCode]
+    () =>
+      subjects.find((s) => s.code === selectedSubjectCode) ||
+      subjects[0] || {
+        code: 'NO-SUBJECT',
+        name: 'No Subject Added Yet',
+        department: 'Add a subject to begin',
+        semester: 1,
+        regulation: 'R2021',
+        totalQuestions: 0,
+        units: [
+          { number: 1, name: 'Unit 1' },
+          { number: 2, name: 'Unit 2' },
+          { number: 3, name: 'Unit 3' },
+          { number: 4, name: 'Unit 4' },
+          { number: 5, name: 'Unit 5' }
+        ]
+      },
+    [subjects, selectedSubjectCode]
   );
 
   // Filtered subjects based on search query
   const filteredSubjects = useMemo(() => {
-    if (!subjectSearchQuery.trim()) return mockSubjects;
+    if (!subjectSearchQuery.trim()) return subjects;
     const q = subjectSearchQuery.toLowerCase();
-    return mockSubjects.filter(
+    return subjects.filter(
       (s) =>
         s.code.toLowerCase().includes(q) ||
         s.name.toLowerCase().includes(q) ||
         s.department.toLowerCase().includes(q)
     );
-  }, [subjectSearchQuery]);
+  }, [subjects, subjectSearchQuery]);
 
   // ── 1. QUESTION STRUCTURE (Customizable & Editable) ─────
   const [examParts, setExamParts] = useState<ExamPart[]>([
@@ -125,9 +148,9 @@ export const BlueprintView: React.FC = () => {
   };
 
   // ── 2. DIFFICULTY DISTRIBUTION ─────────────────────────
-  const [easyPct, setEasyPct] = useState(mockBlueprint.difficultySplit.easy);
-  const [modPct, setModPct] = useState(mockBlueprint.difficultySplit.moderate);
-  const [hardPct, setHardPct] = useState(mockBlueprint.difficultySplit.hard);
+  const [easyPct, setEasyPct] = useState(blueprint.difficultySplit?.easy ?? 20);
+  const [modPct, setModPct] = useState(blueprint.difficultySplit?.moderate ?? 50);
+  const [hardPct, setHardPct] = useState(blueprint.difficultySplit?.hard ?? 30);
   const difficultyTotal = easyPct + modPct + hardPct;
 
   const setDifficultyPreset = (easy: number, mod: number, hard: number) => {
@@ -137,11 +160,11 @@ export const BlueprintView: React.FC = () => {
   };
 
   // ── 3. BLOOM TAXONOMY ──────────────────────────────────
-  const [remPct, setRemPct] = useState(mockBlueprint.bloomSplit.remember);
-  const [undPct, setUndPct] = useState(mockBlueprint.bloomSplit.understand);
-  const [appPct, setAppPct] = useState(mockBlueprint.bloomSplit.apply);
-  const [anaPct, setAnaPct] = useState(mockBlueprint.bloomSplit.analyze);
-  const [evaPct, setEvaPct] = useState(mockBlueprint.bloomSplit.evaluate);
+  const [remPct, setRemPct] = useState(blueprint.bloomSplit?.remember ?? 10);
+  const [undPct, setUndPct] = useState(blueprint.bloomSplit?.understand ?? 20);
+  const [appPct, setAppPct] = useState(blueprint.bloomSplit?.apply ?? 30);
+  const [anaPct, setAnaPct] = useState(blueprint.bloomSplit?.analyze ?? 25);
+  const [evaPct, setEvaPct] = useState(blueprint.bloomSplit?.evaluate ?? 15);
   const bloomTotal = remPct + undPct + appPct + anaPct + evaPct;
 
   // ── 4. UNIT COVERAGE (Customizable & Editable) ──────────
@@ -219,19 +242,65 @@ export const BlueprintView: React.FC = () => {
     setIsCalendarOpen(false);
   };
 
-  const handleSaveBlueprint = () => {
+  const buildCurrentBlueprintPayload = () => ({
+    examId: `EXAM-2026-${selectedSubject.code}-01`,
+    subjectCode: selectedSubject.code,
+    examDate,
+    durationHours: examDuration,
+    parts: examParts.map((p) => ({
+      partName: (p.partName.startsWith('Part A')
+        ? 'Part A'
+        : p.partName.startsWith('Part C')
+          ? 'Part C'
+          : 'Part B') as 'Part A' | 'Part B' | 'Part C',
+      questionCount: p.questionCount,
+      marksPerQuestion: p.marksPerQuestion,
+      choice: p.choice,
+      totalMarks: p.questionCount * p.marksPerQuestion
+    })),
+    difficultySplit: {
+      easy: easyPct,
+      moderate: modPct,
+      hard: hardPct
+    },
+    bloomSplit: {
+      remember: remPct,
+      understand: undPct,
+      apply: appPct,
+      analyze: anaPct,
+      evaluate: evaPct
+    },
+    unitDistribution: Object.entries(unitWeights).map(([unit, markPercentage]) => ({
+      unit: Number(unit),
+      markPercentage
+    })),
+    status: 'Finalized' as const
+  });
+
+  const handleSaveBlueprint = async () => {
+    if (subjects.length === 0) {
+      addToast('Please add a subject first before saving a blueprint.', 'warning');
+      setIsAddSubjectModalOpen(true);
+      return;
+    }
     if (difficultyTotal !== 100 || bloomTotal !== 100 || totalUnitCoverage !== 100) {
       addToast('Cannot save blueprint: Difficulty, Bloom, and Unit distributions must all equal 100%.', 'danger');
       return;
     }
-    addToast(`Examination Blueprint for ${selectedSubject.code} (${totalCalculatedMarks} Marks) saved successfully.`, 'success');
+    await saveBlueprint(buildCurrentBlueprintPayload());
   };
 
-  const handleProceedToGeneration = () => {
+  const handleProceedToGeneration = async () => {
+    if (subjects.length === 0) {
+      addToast('Please add a subject first before generating a paper.', 'warning');
+      setIsAddSubjectModalOpen(true);
+      return;
+    }
     if (difficultyTotal !== 100 || bloomTotal !== 100 || totalUnitCoverage !== 100) {
       addToast('Please ensure total percentages equal 100% before proceeding.', 'warning');
       return;
     }
+    await saveBlueprint(buildCurrentBlueprintPayload());
     setActiveTab('ai-generator');
   };
 
@@ -278,9 +347,19 @@ export const BlueprintView: React.FC = () => {
           <div className="step1-controls-grid">
             {/* Searchable Subject Selector */}
             <div className="control-group subject-searchable-group">
-              <label className="control-label">
-                <GraduationCap size={14} /> Select Subject
-              </label>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <label className="control-label">
+                  <GraduationCap size={14} /> Select Subject
+                </label>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  style={{ padding: '2px 8px', fontSize: '11px' }}
+                  onClick={() => setIsAddSubjectModalOpen(true)}
+                >
+                  <Plus size={12} /> Add Subject
+                </button>
+              </div>
 
               <div className="searchable-dropdown-wrapper">
                 <div
@@ -506,7 +585,9 @@ export const BlueprintView: React.FC = () => {
             </div>
             <div className="info-chip">
               <span className="chip-lbl">QUESTION BANK</span>
-              <span className="chip-val text-emerald-500 font-bold">{selectedSubject.totalQuestions} Available</span>
+              <span className="chip-val text-emerald-500 font-bold">
+                {questions.filter((q) => q.subjectCode === selectedSubject.code).length} Available
+              </span>
             </div>
             <div className="info-chip">
               <span className="chip-lbl">SYLLABUS UNITS</span>

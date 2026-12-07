@@ -1,10 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { Search, X, FileText, Database, Layers, Shield } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { mockSubjects } from '../../mock/mockData';
 
 export const GlobalSearchModal: React.FC = () => {
-  const { isGlobalSearchOpen, setIsGlobalSearchOpen, questions, setActiveTab, setSelectedQuestion } = useApp();
+  const { isGlobalSearchOpen, setIsGlobalSearchOpen, questions, subjects, setActiveTab, setSelectedQuestion } = useApp();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -33,7 +32,7 @@ export const GlobalSearchModal: React.FC = () => {
     : [];
 
   const filteredSubjects = query.trim()
-    ? mockSubjects.filter(
+    ? subjects.filter(
         (s) =>
           s.name.toLowerCase().includes(query.toLowerCase()) ||
           s.code.toLowerCase().includes(query.toLowerCase())

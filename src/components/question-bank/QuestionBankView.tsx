@@ -13,7 +13,7 @@ import {
 import { useApp } from '../../context/AppContext';
 import { Breadcrumb } from '../common/Breadcrumb';
 import type { Question, BloomLevel, Difficulty, QuestionType } from '../../types';
-import { mockSubjects } from '../../mock/mockData';
+import { analyzeQuestionApi } from '../../services/examcellService';
 import { UploadWizardModal } from './UploadWizardModal';
 import { QuestionHealthView } from './QuestionHealthView';
 
@@ -26,7 +26,11 @@ export const QuestionBankView: React.FC = () => {
     setSelectedQuestion,
     addQuestion,
     activeTab,
-    addToast
+    addToast,
+    subjects,
+    setIsAddSubjectModalOpen,
+    user,
+    aiConfig
   } = useApp();
 
   const [subTab, setSubTab] = useState<QBankSubTab>('repository');
@@ -42,10 +46,12 @@ export const QuestionBankView: React.FC = () => {
   }, [activeTab]);
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedSubject, setSelectedSubject] = useState('CS3501');
+  const [selectedSubject, setSelectedSubject] = useState<string>('ALL');
   const [selectedUnit, setSelectedUnit] = useState<number | 'ALL'>('ALL');
   const [selectedDifficulty, setSelectedDifficulty] = useState<string>('ALL');
   const [selectedBloom, setSelectedBloom] = useState<string>('ALL');
+
+  const activeSubjectForModal = selectedSubject === 'ALL' ? (subjects[0]?.code || '') : selectedSubject;
 
   // Modal State for Add Question
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
@@ -82,14 +88,31 @@ export const QuestionBankView: React.FC = () => {
     return true;
   });
 
-  const handleRunAiAnalysis = () => {
+  const handleRunAiAnalysis = async () => {
     if (!newText.trim()) {
       addToast('Please enter question text before running AI analysis.', 'warning');
       return;
     }
     setIsAnalyzing(true);
-    setTimeout(() => {
-      setIsAnalyzing(false);
+    try {
+      const subObj = subjects.find((s) => s.code === selectedSubject);
+      const res = await analyzeQuestionApi({
+        text: newText,
+        subjectCode: selectedSubject,
+        subjectName: subObj?.name || selectedSubject,
+        unit: newUnit,
+        existingQuestions: questions,
+        aiConfig
+      });
+      setAiAnalysis({
+        difficulty: res.difficulty,
+        bloom: res.bloom,
+        co: res.co,
+        novelty: res.noveltyScore,
+        duplicateRisk: res.duplicateRisk
+      });
+      addToast(`AI analysis complete via ${res.provider}.`, 'success');
+    } catch {
       setAiAnalysis({
         difficulty: newText.length > 120 ? 'Hard' : 'Moderate',
         bloom: newText.includes('Prove') || newText.includes('Evaluate') ? 'Evaluate' : 'Apply',
@@ -97,20 +120,29 @@ export const QuestionBankView: React.FC = () => {
         novelty: 95,
         duplicateRisk: 'Low'
       });
-      addToast('AI analysis complete. Results are shown below.', 'success');
-    }, 1200);
+      addToast('AI analysis complete (local fallback).', 'info');
+    } finally {
+      setIsAnalyzing(false);
+    }
   };
 
-  const handleSaveQuestion = (e: React.FormEvent) => {
+  const handleSaveQuestion = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newText.trim()) return;
 
+    const targetCode = activeSubjectForModal;
+    if (!targetCode) {
+      addToast('Please add a subject first before saving a question.', 'warning');
+      return;
+    }
     const newQ: Question = {
-      id: `Q-${selectedSubject}-${Math.floor(Math.random() * 900 + 100)}`,
-      subjectCode: selectedSubject,
-      subjectName: mockSubjects.find((s) => s.code === selectedSubject)?.name || 'Theory of Computation',
+      id: `Q-${targetCode}-${Math.floor(Math.random() * 900 + 100)}`,
+      subjectCode: targetCode,
+      subjectName: subjects.find((s) => s.code === targetCode)?.name || targetCode,
       unit: newUnit,
-      unitTitle: `Unit ${newUnit} Topics`,
+      unitTitle:
+        subjects.find((s) => s.code === targetCode)?.units.find((u) => u.number === newUnit)?.name ||
+        `Unit ${newUnit} Topics`,
       text: newText,
       marks: newMarks,
       type: newType,
@@ -124,14 +156,13 @@ export const QuestionBankView: React.FC = () => {
       source: 'Faculty Question Bank',
       status: 'Approved',
       createdAt: new Date().toISOString().split('T')[0],
-      author: 'Dharshini J'
+      author: user.name
     };
 
-    addQuestion(newQ);
+    await addQuestion(newQ);
     setIsAddModalOpen(false);
     setNewText('');
     setAiAnalysis(null);
-    addToast('Question added to the bank successfully!', 'success');
   };
 
   return (
@@ -185,9 +216,24 @@ export const QuestionBankView: React.FC = () => {
             <div className="qbank-action-info">
               <span className="qbank-count">{filteredQuestions.length} questions found</span>
             </div>
-            <button className="btn-primary" onClick={() => setIsAddModalOpen(true)}>
-              <Plus size={15} /> Add Single Question
-            </button>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button className="btn-secondary" onClick={() => setIsAddSubjectModalOpen(true)}>
+                <Plus size={15} /> Add Subject
+              </button>
+              <button
+                className="btn-primary"
+                onClick={() => {
+                  if (subjects.length === 0) {
+                    addToast('Add a subject first so you can assign questions to it.', 'info');
+                    setIsAddSubjectModalOpen(true);
+                  } else {
+                    setIsAddModalOpen(true);
+                  }
+                }}
+              >
+                <Plus size={15} /> Add Single Question
+              </button>
+            </div>
           </div>
           {/* Filter Bar */}
           <div className="filter-bar-card">
@@ -198,7 +244,8 @@ export const QuestionBankView: React.FC = () => {
                 onChange={(e) => setSelectedSubject(e.target.value)}
                 className="filter-select"
               >
-                {mockSubjects.map((s) => (
+                <option value="ALL">All Subjects ({subjects.length})</option>
+                {subjects.map((s) => (
                   <option key={s.code} value={s.code}>
                     {s.code} - {s.name}
                   </option>
@@ -444,10 +491,10 @@ export const QuestionBankView: React.FC = () => {
                     <div className="form-group">
                       <label>Subject</label>
                       <select
-                        value={selectedSubject}
+                        value={activeSubjectForModal}
                         onChange={(e) => setSelectedSubject(e.target.value)}
                       >
-                        {mockSubjects.map((s) => (
+                        {subjects.map((s) => (
                           <option key={s.code} value={s.code}>
                             {s.code} - {s.name}
                           </option>

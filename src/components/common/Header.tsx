@@ -1,34 +1,30 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Search, Bell, Sun, Moon, ChevronDown, Shield, LogOut, Check, UserCheck, KeyRound } from 'lucide-react';
+import { Search, Bell, Sun, Moon, ChevronDown, LogOut } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { mockUsers } from '../../mock/mockData';
-import type { Role } from '../../types';
 import mvitLogo from '../../assets/mvit-logo.png';
 
 export const Header: React.FC = () => {
   const {
     role,
-    setRole,
     user,
     logout,
     notifications,
     setIsNotificationOpen,
     setIsGlobalSearchOpen,
     darkMode,
-    setDarkMode,
-    addToast
+    setDarkMode
   } = useApp();
 
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const profileMenuRef = useRef<HTMLDivElement>(null);
 
   const unreadCount = notifications.filter((n) => !n.read).length;
-
-  const handleRoleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const newRole = e.target.value as Role;
-    setRole(newRole);
-    addToast(`Switched active view to: ${newRole}`, 'info');
-  };
+  const userInitials = (user.name || 'U')
+    .split(' ')
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join('')
+    .toUpperCase();
 
   // Close profile menu on click outside
   useEffect(() => {
@@ -77,23 +73,6 @@ export const Header: React.FC = () => {
 
       {/* Right: Controls, Theme Toggle, Notifications, User Profile */}
       <div className="header-right">
-        {/* Role Switcher Pill */}
-        <div className="role-switcher-card">
-          <span className="role-switcher-label">ROLE:</span>
-          <select
-            value={role}
-            onChange={handleRoleChange}
-            className={`role-select role-${role.toLowerCase()}`}
-          >
-            <option value="ADMIN">Exam Cell Admin</option>
-            <option value="HOD">HOD (Computer Science)</option>
-            <option value="FACULTY">Faculty Contributor</option>
-            <option value="REVIEWER">Question Paper Reviewer</option>
-          </select>
-        </div>
-
-        <div className="header-divider" />
-
         {/* Theme Toggle Button */}
         <button
           className="header-icon-action-btn"
@@ -125,10 +104,14 @@ export const Header: React.FC = () => {
             className={`user-profile-chip ${isProfileOpen ? 'active' : ''}`}
             onClick={() => setIsProfileOpen(!isProfileOpen)}
           >
-            <img src={user.avatarUrl} alt={user.name} className="user-avatar" />
+            {user.avatarUrl ? (
+              <img src={user.avatarUrl} alt={user.name} className="user-avatar" />
+            ) : (
+              <div className="user-avatar user-avatar-initials-chip">{userInitials}</div>
+            )}
             <div className="user-info">
               <span className="user-name">{user.name}</span>
-              <span className="user-role">{user.department}</span>
+              <span className="user-role">{user.department || role}</span>
             </div>
             <ChevronDown size={13} className={`text-muted dropdown-arrow ${isProfileOpen ? 'rotated' : ''}`} />
           </div>
@@ -136,7 +119,11 @@ export const Header: React.FC = () => {
           {isProfileOpen && (
             <div className="profile-menu-popover">
               <div className="profile-popover-header">
-                <img src={user.avatarUrl} alt={user.name} className="popover-avatar" />
+                {user.avatarUrl ? (
+                  <img src={user.avatarUrl} alt={user.name} className="popover-avatar" />
+                ) : (
+                  <div className="popover-avatar user-avatar-initials-chip">{userInitials}</div>
+                )}
                 <div className="popover-user-meta">
                   <div className="popover-name">{user.name}</div>
                   <div className="popover-email">{user.email}</div>
@@ -145,29 +132,6 @@ export const Header: React.FC = () => {
                     {role} ROLE
                   </span>
                 </div>
-              </div>
-
-              <div className="popover-section-divider" />
-
-              <div className="popover-section-title">Fast Switch Role</div>
-              <div className="popover-role-list">
-                {mockUsers.map((u) => (
-                  <button
-                    key={u.id}
-                    className={`popover-role-item ${role === u.role ? 'selected' : ''}`}
-                    onClick={() => {
-                      setRole(u.role);
-                      setIsProfileOpen(false);
-                      addToast(`Switched active view to: ${u.role}`, 'info');
-                    }}
-                  >
-                    <div className="role-item-info">
-                      <span className="role-item-name">{u.role}</span>
-                      <span className="role-item-desc">{u.name}</span>
-                    </div>
-                    {role === u.role && <Check size={14} className="text-blue-500" />}
-                  </button>
-                ))}
               </div>
 
               <div className="popover-section-divider" />
@@ -189,15 +153,16 @@ export const Header: React.FC = () => {
 
       <style>{`
         .app-header {
-          height: 68px;
+          height: 64px;
+          width: 100%;
+          flex-shrink: 0;
           background-color: var(--bg-secondary);
           border-bottom: 1px solid var(--border-color);
           display: flex;
           align-items: center;
           justify-content: space-between;
           padding: 0 24px;
-          position: sticky;
-          top: 0;
+          position: relative;
           z-index: 40;
           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
           backdrop-filter: blur(8px);
@@ -419,6 +384,17 @@ export const Header: React.FC = () => {
           border-radius: 50%;
           object-fit: cover;
           border: 1.5px solid var(--brand-accent);
+        }
+
+        .user-avatar-initials-chip {
+          background: linear-gradient(135deg, #2563eb, #4f46e5);
+          color: #ffffff;
+          font-size: 12px;
+          font-weight: 700;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
         }
 
         .user-info {

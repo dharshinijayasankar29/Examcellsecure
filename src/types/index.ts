@@ -159,3 +159,54 @@ export interface Subject {
   totalQuestions: number;
   units: { number: number; name: string }[];
 }
+
+export type StudyMaterialType = 'syllabus' | 'unit_notes' | 'question_bank' | 'previous_paper';
+
+export interface StudyMaterial {
+  id: string;
+  subjectCode: string;
+  unit: number; // 0 means all units / whole subject
+  materialType: StudyMaterialType;
+  fileName: string;
+  fileId?: string;
+  mimeType?: string;
+  extractedText: string;
+  summary?: string;
+  uploadedBy: string;
+  uploadedAt: string;
+}
+
+export interface AiProviderConfig {
+  mode: 'online-first' | 'online-only' | 'local-first' | 'local-agent';
+  ollamaBaseUrl: string;
+  ollamaModel: string;
+  cloudProvider: 'groq' | 'gemini' | 'openrouter';
+  enableZeroKeyOnline?: boolean;
+  groqApiKey?: string;
+  groqModel?: string;
+  geminiApiKey?: string;
+  geminiModel?: string;
+  openrouterApiKey?: string;
+  openrouterModel?: string;
+}
+
+export interface AiProviderStatus {
+  mode?: string;
+  ollama: {
+    online: boolean;
+    baseUrl: string;
+    targetModel: string;
+    hasTargetModel: boolean;
+    installedModels: string[];
+  };
+  cloudFallback: {
+    preferredProvider: string;
+    configured: {
+      groq: boolean;
+      gemini: boolean;
+      openrouter: boolean;
+      zeroKeyOnline?: boolean;
+    };
+    anyReady: boolean;
+  };
+}

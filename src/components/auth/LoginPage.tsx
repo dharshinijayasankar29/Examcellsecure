@@ -9,56 +9,54 @@ import {
   EyeOff,
   Sparkles,
   FileCheck,
-  Building2,
-  CheckCircle2
+  UserPlus,
+  Building2
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { mockUsers, type UserAccount } from '../../mock/mockData';
 import mvitLogo from '../../assets/mvit-logo.png';
 import type { Role } from '../../types';
 
 export const LoginPage: React.FC = () => {
-  const { login, addToast } = useApp();
+  const { signIn, registerAccount, addToast } = useApp();
 
-  const [selectedRole, setSelectedRole] = useState<Role>('ADMIN');
-  const currentUserObj = mockUsers.find((u) => u.role === selectedRole) || mockUsers[0];
-
-  const [email, setEmail] = useState<string>(currentUserObj.email);
-  const [password, setPassword] = useState<string>(currentUserObj.password);
+  const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
+  const [name, setName] = useState<string>('');
+  const [email, setEmail] = useState<string>('');
+  const [password, setPassword] = useState<string>('');
+  const [regRole, setRegRole] = useState<Role>('FACULTY');
+  const [department, setDepartment] = useState<string>('Computer Science & Engineering');
+  const [designation, setDesignation] = useState<string>('Assistant Professor');
   const [showPassword, setShowPassword] = useState<boolean>(false);
-  const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  // When selecting a role tab, update inputs
-  const handleRoleSelect = (userAcc: UserAccount) => {
-    setSelectedRole(userAcc.role);
-    setEmail(userAcc.email);
-    setPassword(userAcc.password);
-  };
-
-  const handleFormSubmit = (e: React.FormEvent) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
 
-    setTimeout(() => {
-      const matchedUser = mockUsers.find(
-        (u) => u.email.toLowerCase() === email.trim().toLowerCase()
-      );
-
-      if (matchedUser) {
-        if (password === matchedUser.password || password.length >= 4) {
-          login(matchedUser);
-        } else {
-          addToast('Invalid password for this account.', 'danger');
-        }
-      } else {
-        login({
-          ...currentUserObj,
-          email: email.trim()
-        });
+    if (authMode === 'login') {
+      const res = await signIn(email.trim(), password);
+      if (!res.ok) {
+        addToast(res.error || 'Invalid email or password.', 'danger');
       }
-      setIsLoading(false);
-    }, 350);
+    } else {
+      if (password.length < 8) {
+        addToast('Appwrite requires passwords to be at least 8 characters.', 'warning');
+        setIsLoading(false);
+        return;
+      }
+      const res = await registerAccount({
+        name,
+        email,
+        password,
+        role: regRole,
+        department,
+        designation
+      });
+      if (!res.ok) {
+        addToast(res.error || 'Could not create staff account.', 'danger');
+      }
+    }
+    setIsLoading(false);
   };
 
   return (
@@ -128,48 +126,116 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Clean Light-Themed Login Form */}
-        <div className="light-form-column">
+        {/* RIGHT COLUMN: Appwrite Staff Sign In / Registration */}
+        <div className="light-form-column" style={{ overflowY: 'auto' }}>
           <div className="form-header-light">
             <div className="header-title-flex">
-              <h2>Staff & Reviewer Login</h2>
-              <span className="active-role-chip">
-                {currentUserObj.designation || selectedRole}
-              </span>
+              <h2>{authMode === 'login' ? 'Staff Sign In' : 'Create Staff Account'}</h2>
+              <span className="active-role-chip">Appwrite Auth</span>
             </div>
             <p className="header-subtitle-light">
-              Select your role tab below to auto-fill credentials or enter your staff ID.
+              {authMode === 'login'
+                ? 'Sign in with your registered institutional email and password.'
+                : 'Register your staff account to start managing subjects, questions, and papers.'}
             </p>
           </div>
 
-          {/* Clean 4-Role Switcher Tabs */}
-          <div className="role-switcher-light-bar">
-            {mockUsers.map((u) => {
-              const isActive = selectedRole === u.role;
-              return (
-                <button
-                  key={u.id}
-                  type="button"
-                  className={`role-tab-light ${isActive ? 'active' : ''}`}
-                  onClick={() => handleRoleSelect(u)}
-                >
-                  {u.role}
-                </button>
-              );
-            })}
+          <div className="role-switcher-light-bar" style={{ gridTemplateColumns: '1fr 1fr' }}>
+            <button
+              type="button"
+              className={`role-tab-light ${authMode === 'login' ? 'active' : ''}`}
+              onClick={() => setAuthMode('login')}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              className={`role-tab-light ${authMode === 'register' ? 'active' : ''}`}
+              onClick={() => setAuthMode('register')}
+            >
+              Register Staff
+            </button>
           </div>
 
-          {/* Form */}
           <form onSubmit={handleFormSubmit} className="light-form">
+            {authMode === 'register' && (
+              <>
+                <div className="light-form-group">
+                  <label className="light-field-label">Full Name *</label>
+                  <div className="light-input-container">
+                    <UserPlus size={16} className="input-leading-icon" />
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Dr. Dharshini J"
+                      required
+                      className="light-input"
+                    />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                  <div className="light-form-group">
+                    <label className="light-field-label">Staff Role *</label>
+                    <select
+                      value={regRole}
+                      onChange={(e) => setRegRole(e.target.value as Role)}
+                      className="light-input"
+                      style={{
+                        border: '1px solid #cbd5e1',
+                        borderRadius: '10px',
+                        padding: '9px 10px',
+                        background: '#f8fafc'
+                      }}
+                    >
+                      <option value="ADMIN">Exam Cell Admin</option>
+                      <option value="HOD">HOD</option>
+                      <option value="FACULTY">Faculty</option>
+                      <option value="REVIEWER">Reviewer</option>
+                    </select>
+                  </div>
+
+                  <div className="light-form-group">
+                    <label className="light-field-label">Department</label>
+                    <div className="light-input-container">
+                      <Building2 size={15} className="input-leading-icon" />
+                      <input
+                        type="text"
+                        value={department}
+                        onChange={(e) => setDepartment(e.target.value)}
+                        placeholder="e.g. CSE"
+                        className="light-input"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="light-form-group">
+                  <label className="light-field-label">Designation</label>
+                  <div className="light-input-container">
+                    <Shield size={15} className="input-leading-icon" />
+                    <input
+                      type="text"
+                      value={designation}
+                      onChange={(e) => setDesignation(e.target.value)}
+                      placeholder="e.g. Associate Professor"
+                      className="light-input"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
             <div className="light-form-group">
-              <label className="light-field-label">Institutional Email / Staff ID</label>
+              <label className="light-field-label">Institutional Email</label>
               <div className="light-input-container">
                 <Mail size={16} className="input-leading-icon" />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. admin@examcell.edu"
+                  placeholder="name@institution.edu"
                   required
                   className="light-input"
                 />
@@ -177,7 +243,9 @@ export const LoginPage: React.FC = () => {
             </div>
 
             <div className="light-form-group">
-              <label className="light-field-label">Password</label>
+              <label className="light-field-label">
+                Password {authMode === 'register' && '(min 8 characters)'}
+              </label>
               <div className="light-input-container">
                 <Lock size={16} className="input-leading-icon" />
                 <input
@@ -186,6 +254,7 @@ export const LoginPage: React.FC = () => {
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Enter password"
                   required
+                  minLength={authMode === 'register' ? 8 : 4}
                   className="light-input"
                 />
                 <button
@@ -199,52 +268,21 @@ export const LoginPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="light-form-row">
-              <label className="light-checkbox-label">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                />
-                <span>Remember session</span>
-              </label>
-
-              <a
-                href="#forgot"
-                onClick={(e) => {
-                  e.preventDefault();
-                  addToast('Please contact CoE Administration for credential assistance.', 'info');
-                }}
-                className="light-forgot-link"
-              >
-                Forgot Password?
-              </a>
-            </div>
-
             <button
               type="submit"
               className="light-btn-submit"
               disabled={isLoading}
             >
               {isLoading ? (
-                <span>Authenticating Session...</span>
+                <span>{authMode === 'login' ? 'Signing In...' : 'Creating Account...'}</span>
               ) : (
                 <>
-                  <span>Sign In as {selectedRole}</span>
+                  <span>{authMode === 'login' ? 'Sign In' : 'Create Staff Account'}</span>
                   <ArrowRight size={16} />
                 </>
               )}
             </button>
           </form>
-
-          {/* Simple Credentials Helper Bar */}
-          <div className="light-credentials-helper">
-            <span className="helper-tag">Active Account:</span>
-            <code className="helper-email">{currentUserObj.email}</code>
-            <span className="helper-sep">|</span>
-            <code className="helper-pwd">{currentUserObj.password}</code>
-            <span className="helper-dest">→ {currentUserObj.defaultTab}</span>
-          </div>
         </div>
       </div>
 

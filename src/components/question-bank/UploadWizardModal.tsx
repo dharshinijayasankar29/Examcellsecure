@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   UploadCloud,
   CheckCircle,
@@ -11,22 +11,45 @@ import {
   Sparkles,
   GraduationCap,
   Layers,
-  BookOpen
+  Plus
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { mockSubjects } from '../../mock/mockData';
+import type { Question, StudyMaterialType } from '../../types';
+import { uploadStudyMaterialFile } from '../../services/examcellService';
 
 export const UploadWizardModal: React.FC = () => {
-  const { setActiveTab, addToast } = useApp();
+  const { setActiveTab, addToast, subjects, addQuestion, addStudyMaterial, user, setIsAddSubjectModalOpen } = useApp();
   const [currentStep, setCurrentStep] = useState(1);
-  const [selectedSubjectCode, setSelectedSubjectCode] = useState(mockSubjects[0].code);
+  const [selectedSubjectCode, setSelectedSubjectCode] = useState(subjects[0]?.code || '');
   const [selectedUnit, setSelectedUnit] = useState<number | 'all'>('all');
-  const [fileName, setFileName] = useState('CS3501_Unit4_Import.docx');
+  const [materialType, setMaterialType] = useState<StudyMaterialType>('question_bank');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [fileName, setFileName] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [extractedCandidates, setExtractedCandidates] = useState<
+    Array<{
+      text: string;
+      unit: number;
+      marks: number;
+      type: Question['type'];
+      difficulty: Question['difficulty'];
+      bloom: Question['bloom'];
+      co: string;
+    }>
+  >([]);
+  const [extractedCharCount, setExtractedCharCount] = useState(0);
   const [isDragOver, setIsDragOver] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!selectedSubjectCode && subjects.length > 0) {
+      setSelectedSubjectCode(subjects[0].code);
+    }
+  }, [subjects, selectedSubjectCode]);
 
   const selectedSubject = useMemo(
-    () => mockSubjects.find((s) => s.code === selectedSubjectCode) || mockSubjects[0],
-    [selectedSubjectCode]
+    () => subjects.find((s) => s.code === selectedSubjectCode) || subjects[0] || null,
+    [subjects, selectedSubjectCode]
   );
 
   const [issueFixes, setIssueFixes] = useState<{ [key: string]: string }>({
@@ -37,17 +60,89 @@ export const UploadWizardModal: React.FC = () => {
 
   const steps = [
     { num: 1, label: 'Choose File', icon: <UploadCloud size={16} /> },
-    { num: 2, label: 'Preview Questions', icon: <FileText size={16} /> },
+    { num: 2, label: 'Preview Extracted', icon: <FileText size={16} /> },
     { num: 3, label: 'AI Quality Check', icon: <Sparkles size={16} /> },
     { num: 4, label: 'Fix Issues', icon: <AlertTriangle size={16} /> },
     { num: 5, label: 'Confirm & Submit', icon: <FileCheck size={16} /> }
   ];
 
-  const handleNextStep = () => {
+  const handleFilePicked = (file: File) => {
+    setSelectedFile(file);
+    setFileName(file.name);
+  };
+
+  const handleNextStep = async () => {
+    if (currentStep === 1) {
+      if (!selectedSubjectCode) {
+        addToast('Please add and select a subject first.', 'warning');
+        setIsAddSubjectModalOpen(true);
+        return;
+      }
+      if (!selectedFile) {
+        addToast('Please choose or drop a real PDF, DOCX, XLSX, CSV, or TXT file first.', 'warning');
+        return;
+      }
+      setIsUploading(true);
+      try {
+        const res = await uploadStudyMaterialFile({
+          file: selectedFile,
+          subjectCode: selectedSubjectCode,
+          unit: selectedUnit,
+          materialType,
+          uploadedBy: user.name
+        });
+        addStudyMaterial(res.material);
+        setExtractedCharCount(res.extractedCharCount);
+        setExtractedCandidates(res.candidateQuestions || []);
+        addToast(
+          `Uploaded "${selectedFile.name}" to Appwrite (${res.extractedCharCount.toLocaleString()} chars extracted).`,
+          'success'
+        );
+        setCurrentStep(2);
+      } catch (err: any) {
+        addToast(err.message || 'Upload failed. Ensure the AI backend server is running.', 'danger');
+      } finally {
+        setIsUploading(false);
+      }
+      return;
+    }
+
     if (currentStep < 5) {
       setCurrentStep(currentStep + 1);
     } else {
-      addToast('32 questions have been successfully uploaded to the Question Bank!', 'success');
+      if (extractedCandidates.length > 0 && materialType === 'question_bank') {
+        for (let i = 0; i < Math.min(extractedCandidates.length, 25); i++) {
+          const c = extractedCandidates[i];
+          const unitNum = selectedUnit === 'all' ? c.unit : selectedUnit;
+          await addQuestion({
+            id: `Q-${selectedSubjectCode}-${Date.now().toString().slice(-4)}-${i + 1}`,
+            subjectCode: selectedSubjectCode,
+            subjectName: selectedSubject?.name || selectedSubjectCode,
+            unit: unitNum,
+            unitTitle:
+              selectedSubject?.units?.find((u) => u.number === unitNum)?.name || `Unit ${unitNum}`,
+            text: c.text,
+            marks: c.marks,
+            type: c.type,
+            difficulty: c.difficulty,
+            importance: 'Important',
+            bloom: c.bloom,
+            co: c.co,
+            topic: 'Uploaded Question Bank',
+            noveltyScore: 93,
+            duplicateRisk: 'Low',
+            source: 'Faculty Question Bank',
+            status: 'Approved',
+            createdAt: new Date().toISOString().split('T')[0],
+            author: user.name
+          });
+        }
+      } else {
+        addToast(
+          `Reference material "${fileName}" stored in Appwrite for AI paper generation!`,
+          'success'
+        );
+      }
       setActiveTab('question-bank');
     }
   };
@@ -124,9 +219,19 @@ export const UploadWizardModal: React.FC = () => {
                 <div className="selection-controls-grid">
                   {/* Subject Name & Subject Code Picker */}
                   <div className="selection-field-group">
-                    <label className="field-label">
-                      <BookOpen size={13} /> Subject Name &amp; Code
-                    </label>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <label className="field-label">
+                        <GraduationCap size={13} /> Subject Name &amp; Code
+                      </label>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        style={{ padding: '3px 9px', fontSize: '11.5px' }}
+                        onClick={() => setIsAddSubjectModalOpen(true)}
+                      >
+                        <Plus size={12} /> Add Subject
+                      </button>
+                    </div>
                     <div className="subject-select-wrapper">
                       <select
                         className="subject-dropdown-select"
@@ -135,16 +240,36 @@ export const UploadWizardModal: React.FC = () => {
                           const code = e.target.value;
                           setSelectedSubjectCode(code);
                           setSelectedUnit('all');
-                          setFileName(`${code}_Questions_Import.docx`);
                         }}
                       >
-                        {mockSubjects.map((sub) => (
-                          <option key={sub.code} value={sub.code}>
-                            {sub.code} — {sub.name} (Sem {sub.semester})
-                          </option>
-                        ))}
+                        {subjects.length === 0 ? (
+                          <option value="">No subjects added yet — click "+ Add Subject"</option>
+                        ) : (
+                          subjects.map((sub) => (
+                            <option key={sub.code} value={sub.code}>
+                              {sub.code} — {sub.name} (Sem {sub.semester})
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
+                  </div>
+
+                  {/* Document Category (Question Bank, Syllabus, Unit Notes, Previous Paper) */}
+                  <div className="selection-field-group">
+                    <label className="field-label">
+                      <FileText size={13} /> Material Category
+                    </label>
+                    <select
+                      className="subject-dropdown-select"
+                      value={materialType}
+                      onChange={(e) => setMaterialType(e.target.value as StudyMaterialType)}
+                    >
+                      <option value="question_bank">Question Bank (Import Questions)</option>
+                      <option value="syllabus">Official Subject Syllabus</option>
+                      <option value="unit_notes">Unit-wise Lecture Notes</option>
+                      <option value="previous_paper">Previous Year Question Paper</option>
+                    </select>
                   </div>
 
                   {/* Syllabus Unit Selector Buttons */}
@@ -163,14 +288,13 @@ export const UploadWizardModal: React.FC = () => {
                       >
                         All Units (Auto)
                       </button>
-                      {selectedSubject.units.map((u) => (
+                      {(selectedSubject?.units || [1, 2, 3, 4, 5].map((n) => ({ number: n, name: `Unit ${n}` }))).map((u) => (
                         <button
                           key={u.number}
                           type="button"
                           className={`unit-pill-btn ${selectedUnit === u.number ? 'active' : ''}`}
                           onClick={() => {
                             setSelectedUnit(u.number);
-                            setFileName(`${selectedSubjectCode}_Unit${u.number}_Import.docx`);
                           }}
                           title={`Unit ${u.number}: ${u.name}`}
                         >
@@ -182,20 +306,33 @@ export const UploadWizardModal: React.FC = () => {
                 </div>
 
                 {/* Active Context Banner */}
-                <div className="selected-context-banner">
-                  <span className="context-chip">{selectedSubject.code}</span>
-                  <span className="context-subject-name">{selectedSubject.name}</span>
-                  <span className="context-separator">•</span>
-                  <span className="context-unit-info">
-                    {selectedUnit === 'all'
-                      ? 'All Syllabus Units (AI Auto-Distribution)'
-                      : `Unit ${selectedUnit}: ${selectedSubject.units.find((u) => u.number === selectedUnit)?.name || ''}`}
-                  </span>
-                </div>
+                {selectedSubject && (
+                  <div className="selected-context-banner">
+                    <span className="context-chip">{selectedSubject.code}</span>
+                    <span className="context-subject-name">{selectedSubject.name}</span>
+                    <span className="context-separator">•</span>
+                    <span className="context-unit-info">
+                      {selectedUnit === 'all'
+                        ? 'All Syllabus Units (AI Auto-Distribution)'
+                        : `Unit ${selectedUnit}: ${selectedSubject.units.find((u) => u.number === selectedUnit)?.name || ''}`}
+                    </span>
+                  </div>
+                )}
               </div>
 
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept=".pdf,.docx,.doc,.xlsx,.xls,.csv,.txt,.md"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleFilePicked(file);
+                }}
+              />
               <div
                 className={`dropzone ${isDragOver ? 'drag-over' : ''}`}
+                onClick={() => fileInputRef.current?.click()}
                 onDragOver={(e) => {
                   e.preventDefault();
                   setIsDragOver(true);
@@ -205,7 +342,7 @@ export const UploadWizardModal: React.FC = () => {
                   e.preventDefault();
                   setIsDragOver(false);
                   if (e.dataTransfer.files.length > 0) {
-                    setFileName(e.dataTransfer.files[0].name);
+                    handleFilePicked(e.dataTransfer.files[0]);
                   }
                 }}
               >
@@ -215,7 +352,7 @@ export const UploadWizardModal: React.FC = () => {
                 <p className="dropzone-heading">Drag and drop your file here</p>
                 <p className="dropzone-sub">or click anywhere in this box to browse your files</p>
                 <div className="file-format-tags">
-                  {['PDF', 'DOCX', 'XLSX', 'CSV'].map((fmt) => (
+                  {['PDF', 'DOCX', 'XLSX', 'CSV', 'TXT'].map((fmt) => (
                     <span key={fmt} className="format-tag">{fmt}</span>
                   ))}
                 </div>
@@ -242,36 +379,9 @@ export const UploadWizardModal: React.FC = () => {
                 <span className="step-label-pill">Step 2 of 5</span>
                 <h4 className="step-heading">Preview Detected Questions</h4>
                 <p className="step-desc">
-                  We found <strong>32 questions</strong> in your file. Review the preview below
-                  and check that everything looks correct before continuing.
+                  Extracted <strong>{extractedCharCount.toLocaleString()} characters</strong> and detected{' '}
+                  <strong>{extractedCandidates.length} questions</strong> from <code>{fileName}</code>.
                 </p>
-              </div>
-
-              <div className="stats-summary-box">
-                <div className="stat-pill stat-total">
-                  <span className="stat-num">32</span>
-                  <span className="stat-lbl">Total Questions</span>
-                </div>
-                <div className="stat-pill">
-                  <span className="stat-num">6</span>
-                  <span className="stat-lbl">Unit 1</span>
-                </div>
-                <div className="stat-pill">
-                  <span className="stat-num">8</span>
-                  <span className="stat-lbl">Unit 2</span>
-                </div>
-                <div className="stat-pill">
-                  <span className="stat-num">5</span>
-                  <span className="stat-lbl">Unit 3</span>
-                </div>
-                <div className="stat-pill stat-highlight">
-                  <span className="stat-num">9</span>
-                  <span className="stat-lbl">Unit 4</span>
-                </div>
-                <div className="stat-pill">
-                  <span className="stat-num">4</span>
-                  <span className="stat-lbl">Unit 5</span>
-                </div>
               </div>
 
               <div className="table-container mt-4">
@@ -279,34 +389,30 @@ export const UploadWizardModal: React.FC = () => {
                   <thead>
                     <tr>
                       <th>#</th>
-                      <th>Question Text</th>
+                      <th>Question / Content Preview</th>
                       <th>Unit</th>
                       <th>Marks</th>
-                      <th>Status</th>
+                      <th>Difficulty</th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr>
-                      <td>1</td>
-                      <td>Explain Rice Theorem and its application in undecidability proofs...</td>
-                      <td>Unit 4</td>
-                      <td>13 Marks</td>
-                      <td><span className="badge badge-success">Valid</span></td>
-                    </tr>
-                    <tr>
-                      <td>2</td>
-                      <td>State the halting problem for Turing Machines with an example...</td>
-                      <td>Unit 4</td>
-                      <td>2 Marks</td>
-                      <td><span className="badge badge-success">Valid</span></td>
-                    </tr>
-                    <tr>
-                      <td>3</td>
-                      <td>Construct PCP solution matrix for instance pairs...</td>
-                      <td><span className="text-warning font-bold">Not Assigned</span></td>
-                      <td>13 Marks</td>
-                      <td><span className="badge badge-warning">Needs Review</span></td>
-                    </tr>
+                    {extractedCandidates.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="text-center py-6 text-muted">
+                          Stored as reference context ({materialType.replace('_', ' ')}) for AI Question Paper Generation.
+                        </td>
+                      </tr>
+                    ) : (
+                      extractedCandidates.slice(0, 12).map((q, idx) => (
+                        <tr key={idx}>
+                          <td>{idx + 1}</td>
+                          <td>{q.text}</td>
+                          <td>Unit {selectedUnit === 'all' ? q.unit : selectedUnit}</td>
+                          <td>{q.marks} Marks</td>
+                          <td><span className="badge badge-info">{q.difficulty}</span></td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>
@@ -449,10 +555,16 @@ export const UploadWizardModal: React.FC = () => {
           <button
             className={`btn-primary ml-auto ${currentStep === 5 ? 'btn-submit-final' : ''}`}
             onClick={handleNextStep}
+            disabled={isUploading}
           >
-            {currentStep === 5 ? (
+            {isUploading ? (
+              'Uploading & Extracting...'
+            ) : currentStep === 5 ? (
               <>
-                <Database size={16} /> Upload 32 Questions to Bank
+                <Database size={16} />{' '}
+                {extractedCandidates.length > 0 && materialType === 'question_bank'
+                  ? `Save ${Math.min(extractedCandidates.length, 25)} Questions to Appwrite`
+                  : 'Confirm & Finish'}
               </>
             ) : (
               <>

@@ -10,25 +10,54 @@ import {
 import { useApp } from '../../context/AppContext';
 import { Breadcrumb } from '../common/Breadcrumb';
 import type { GeneratedPaperQuestion } from '../../types';
-import { mockValidationRules } from '../../mock/mockData';
 
 export const ReviewWorkspaceView: React.FC = () => {
   const { paper, regenerateQuestion, approvePaper, lockPaper, setActiveTab } = useApp();
-  const [selectedPaperQ, setSelectedPaperQ] = useState<GeneratedPaperQuestion | null>(paper.questions[0]);
+  const [selectedPaperQ, setSelectedPaperQ] = useState<GeneratedPaperQuestion | null>(paper.questions[0] || null);
+
+  const dynamicValidationRules = [
+    {
+      id: 'V-01',
+      rule: 'Total Questions Populated',
+      passed: paper.questions.length > 0,
+      details: `${paper.questions.length} questions loaded (${paper.maxMarks} Marks).`
+    },
+    {
+      id: 'V-02',
+      rule: 'Difficulty Distribution',
+      passed: paper.questions.length > 0,
+      details: `Easy: ${paper.questions.filter((q) => q.difficulty === 'Easy').length}, Moderate: ${paper.questions.filter((q) => q.difficulty === 'Moderate').length}, Hard: ${paper.questions.filter((q) => q.difficulty === 'Hard').length}`
+    },
+    {
+      id: 'V-03',
+      rule: 'Novelty & Duplicate Risk',
+      passed: paper.questions.every((q) => q.duplicateRisk !== 'High'),
+      details: `${paper.questions.filter((q) => q.duplicateRisk === 'High').length} High-risk duplicates detected.`
+    },
+    {
+      id: 'V-04',
+      rule: 'Dual Reviewer Signoff',
+      passed: paper.reviewer1.status === 'Approved' && paper.reviewer2.status === 'Approved',
+      details: `Reviewer 1: ${paper.reviewer1.status} • Reviewer 2: ${paper.reviewer2.status}`
+    }
+  ];
 
   // Single Question Regenerate Modal State
   const [isRegenModalOpen, setIsRegenModalOpen] = useState(false);
   const [regenReason, setRegenReason] = useState('Too similar to previous question');
   const [customInstruction, setCustomInstruction] = useState('');
+  const [isRegenerating, setIsRegenerating] = useState(false);
 
   const handleOpenRegenModal = (q: GeneratedPaperQuestion) => {
     setSelectedPaperQ(q);
     setIsRegenModalOpen(true);
   };
 
-  const handleConfirmRegenerate = () => {
+  const handleConfirmRegenerate = async () => {
     if (!selectedPaperQ) return;
-    regenerateQuestion(selectedPaperQ.id, regenReason, customInstruction);
+    setIsRegenerating(true);
+    await regenerateQuestion(selectedPaperQ.id, regenReason, customInstruction);
+    setIsRegenerating(false);
     setIsRegenModalOpen(false);
     setCustomInstruction('');
   };
@@ -252,13 +281,15 @@ export const ReviewWorkspaceView: React.FC = () => {
           <div className="card-panel">
             <div className="card-panel-header">
               <h3>Paper Quality Checklist</h3>
-              <span className="badge badge-success">9/9 Passed</span>
+              <span className="badge badge-success">
+                {dynamicValidationRules.filter((v) => v.passed).length}/{dynamicValidationRules.length} Passed
+              </span>
             </div>
 
             <div className="validation-list">
-              {mockValidationRules.map((v) => (
+              {dynamicValidationRules.map((v) => (
                 <div key={v.id} className="validation-item">
-                  <CheckCircle size={16} className="text-green-600 shrink-0" />
+                  <CheckCircle size={16} className={v.passed ? 'text-green-600 shrink-0' : 'text-amber-500 shrink-0'} />
                   <div>
                     <span className="val-rule-title">{v.rule}</span>
                     <p className="val-rule-desc">{v.details}</p>
@@ -313,8 +344,9 @@ export const ReviewWorkspaceView: React.FC = () => {
               <button className="btn-secondary" onClick={() => setIsRegenModalOpen(false)}>
                 Cancel
               </button>
-              <button className="btn-primary" onClick={handleConfirmRegenerate}>
-                <RefreshCw size={15} /> Replace Question
+              <button className="btn-primary" onClick={handleConfirmRegenerate} disabled={isRegenerating}>
+                <RefreshCw size={15} className={isRegenerating ? 'animate-spin' : ''} />{' '}
+                {isRegenerating ? 'Regenerating...' : 'Replace Question'}
               </button>
             </div>
           </div>

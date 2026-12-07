@@ -7,8 +7,7 @@ import {
   ShieldAlert,
   ChevronLeft,
   ChevronRight,
-  LogOut,
-  Shield
+  LogOut
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import type { Role } from '../../types';
@@ -134,7 +133,13 @@ export const Sidebar: React.FC = () => {
       <div className="sidebar-footer-container">
         {!sidebarCollapsed ? (
           <div className="sidebar-user-card">
-            <img src={user.avatarUrl} alt={user.name} className="sidebar-user-avatar" />
+            {user.avatarUrl ? (
+              <img src={user.avatarUrl} alt={user.name} className="sidebar-user-avatar" />
+            ) : (
+              <div className="sidebar-user-avatar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#2563eb', color: '#fff', fontSize: '11px', fontWeight: 700 }}>
+                {(user.name || 'U').slice(0, 2).toUpperCase()}
+              </div>
+            )}
             <div className="sidebar-user-meta">
               <span className="sidebar-user-name">{user.name}</span>
               <span className="sidebar-user-role">{role} Access</span>
@@ -161,10 +166,10 @@ export const Sidebar: React.FC = () => {
       <style>{`
         .app-sidebar {
           width: 220px;
+          flex-shrink: 0;
           background-color: var(--sidebar-bg);
-          height: calc(100vh - 64px);
-          position: sticky;
-          top: 64px;
+          height: 100%;
+          position: relative;
           display: flex;
           flex-direction: column;
           border-right: 1px solid rgba(255, 255, 255, 0.06);

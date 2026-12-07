@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { AppProvider, useApp } from './context/AppContext';
 import { Header } from './components/common/Header';
 import { Sidebar } from './components/common/Sidebar';
 import { NotificationDrawer } from './components/common/NotificationDrawer';
 import { GlobalSearchModal } from './components/common/GlobalSearchModal';
 import { Toast } from './components/common/Toast';
+import { AddSubjectModal } from './components/common/AddSubjectModal';
 
 import { LoginPage } from './components/auth/LoginPage';
 import { DashboardView } from './components/dashboard/DashboardView';
@@ -68,11 +69,14 @@ const AppShell: React.FC = () => {
 
       <NotificationDrawer />
       <GlobalSearchModal />
+      <AddSubjectModal />
       <Toast />
 
       <style>{`
         .app-layout-shell {
-          min-height: 100vh;
+          height: 100vh;
+          width: 100vw;
+          overflow: hidden;
           display: flex;
           flex-direction: column;
           background-color: var(--bg-primary);
@@ -81,13 +85,18 @@ const AppShell: React.FC = () => {
         .app-body-layout {
           display: flex;
           flex: 1;
+          min-height: 0;
+          width: 100%;
+          overflow: hidden;
         }
 
         .main-viewport-content {
           flex: 1;
+          min-width: 0;
+          height: 100%;
           overflow-y: auto;
+          overflow-x: hidden;
           background-color: var(--bg-primary);
-          min-height: calc(100vh - 64px);
         }
       `}</style>
     </div>

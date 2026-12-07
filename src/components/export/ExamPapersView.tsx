@@ -1,24 +1,26 @@
 import React, { useState, useEffect } from 'react';
-import { Layers, Sparkles, CheckSquare, Lock } from 'lucide-react';
+import { Layers, Sparkles, CheckSquare, Lock, BrainCircuit } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { BlueprintView } from '../blueprint/BlueprintView';
+import { AiGeneratorView } from '../ai-generation/AiGeneratorView';
 import { ReviewWorkspaceView } from '../review-approval/ReviewWorkspaceView';
 import { LockedPaperView } from '../review-approval/LockedPaperView';
 
-type ExamPaperSubTab = 'blueprint-ai' | 'review' | 'locked-export';
+type ExamPaperSubTab = 'blueprint' | 'ai-generator' | 'review' | 'locked-export';
 
 export const ExamPapersView: React.FC = () => {
   const { activeTab } = useApp();
-  const [subTab, setSubTab] = useState<ExamPaperSubTab>('blueprint-ai');
+  const [subTab, setSubTab] = useState<ExamPaperSubTab>('blueprint');
 
   useEffect(() => {
-    if (
+    if (activeTab === 'ai-generator') {
+      setSubTab('ai-generator');
+    } else if (
       activeTab === 'blueprint' ||
-      activeTab === 'ai-generator' ||
       activeTab === 'examinations' ||
       activeTab === 'question-intelligence'
     ) {
-      setSubTab('blueprint-ai');
+      setSubTab('blueprint');
     } else if (activeTab === 'review-workspace') {
       setSubTab('review');
     } else if (activeTab === 'locked-papers' || activeTab === 'official-export') {
@@ -36,17 +38,23 @@ export const ExamPapersView: React.FC = () => {
               <Layers className="text-blue-600 inline-block mr-2" size={22} />
               Exam Papers
             </h2>
-            <p>Create exam papers, review drafts, and download finalized question sets.</p>
+            <p>Configure blueprints, generate AI question papers from study materials, review drafts, and export.</p>
           </div>
         </div>
 
         {/* Sub-navigation */}
         <div className="module-subnav-bar">
           <button
-            className={`subnav-btn ${subTab === 'blueprint-ai' ? 'active' : ''}`}
-            onClick={() => setSubTab('blueprint-ai')}
+            className={`subnav-btn ${subTab === 'blueprint' ? 'active' : ''}`}
+            onClick={() => setSubTab('blueprint')}
           >
-            <Sparkles size={15} /> Create Paper
+            <Sparkles size={15} /> Blueprint Setup
+          </button>
+          <button
+            className={`subnav-btn ${subTab === 'ai-generator' ? 'active' : ''}`}
+            onClick={() => setSubTab('ai-generator')}
+          >
+            <BrainCircuit size={15} /> AI Paper Generator
           </button>
           <button
             className={`subnav-btn ${subTab === 'review' ? 'active' : ''}`}
@@ -65,9 +73,15 @@ export const ExamPapersView: React.FC = () => {
 
       {/* Sub-tab content */}
       <div className="subtab-content">
-        {subTab === 'blueprint-ai' && (
+        {subTab === 'blueprint' && (
           <div className="blueprint-ai-wrapper">
             <BlueprintView />
+          </div>
+        )}
+
+        {subTab === 'ai-generator' && (
+          <div className="ai-generator-wrapper">
+            <AiGeneratorView />
           </div>
         )}
 
@@ -86,13 +100,21 @@ export const ExamPapersView: React.FC = () => {
 
       <style>{`
         .exam-papers-module-container {
-          padding: 24px;
-          max-width: 1400px;
-          margin: 0 auto;
+          padding: 20px 24px 24px;
+          width: 100%;
         }
 
         .module-header-area {
           margin-bottom: 20px;
+        }
+
+        .exam-papers-module-container .blueprint-container,
+        .exam-papers-module-container .generator-container,
+        .exam-papers-module-container .review-workspace-container,
+        .exam-papers-module-container .locked-container {
+          padding: 0;
+          max-width: 100%;
+          margin: 0;
         }
       `}</style>
     </div>
