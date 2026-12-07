@@ -771,11 +771,11 @@ html.dark-theme .badge-approved {
   border-color: var(--success-border);
 }
 
-/* Print Layout — Print Only the Official Question Paper */
+/* Print Layout — Print Only the Official Question Paper (no browser headers/footers) */
 @media print {
   @page {
     size: A4;
-    margin: 14mm;
+    margin: 0;
   }
 
   html,

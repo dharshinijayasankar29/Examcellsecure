@@ -33,13 +33,6 @@ export const OfficialPaperPreview: React.FC = () => {
 
   const renderSection = (sec: 'Part A' | 'Part B' | 'Part C', idx: number) => {
     const items = paper.questions.filter((q) => q.section === sec);
-    const hasChoices = items.some((q) => q.subNumber === '(a)' || q.subNumber === '(b)');
-    const effectiveTotal = items.reduce(
-      (sum, q) => sum + (q.subNumber === '(b)' ? 0 : q.marks),
-      0
-    );
-    const count = hasChoices ? items.filter((q) => q.subNumber !== '(b)').length : items.length;
-    const marksSample = items[0]?.marks || 0;
 
     const grouped: Array<{ qNum: number; list: GeneratedPaperQuestion[] }> = [];
     for (const q of items) {
@@ -48,6 +41,10 @@ export const OfficialPaperPreview: React.FC = () => {
       else grouped.push({ qNum: q.questionNumber, list: [q] });
     }
 
+    const marksSample = items[0]?.marks || 0;
+    const count = grouped.length;
+    const effectiveTotal = grouped.reduce((sum, g) => sum + (g.list[0]?.marks || 0), 0);
+
     return (
       <React.Fragment key={sec}>
         <div className={`part-header-block ${idx > 0 ? 'mt-6' : ''}`}>
@@ -55,30 +52,32 @@ export const OfficialPaperPreview: React.FC = () => {
         </div>
         <div className="part-questions-list">
           {grouped.map(({ qNum, list }) => {
-            if (list.length === 2 && list.some((x) => x.subNumber === '(a)')) {
+            if (list.length === 2 || list.some((x) => x.subNumber === '(a)' || x.subNumber === '(b)')) {
               const qA = list.find((x) => x.subNumber === '(a)') || list[0];
               const qB = list.find((x) => x.subNumber === '(b)') || list[1];
-              return (
-                <div key={qNum} className="official-choice-block">
-                  <div className="official-q-row">
-                    <span className="q-num">{qNum}. (a)</span>
-                    <span className="q-text">{qA.text}</span>
-                    <span className="q-co-bloom">
-                      ({qA.co}, {qA.bloom})
-                    </span>
-                    <span className="q-marks">({qA.marks})</span>
+              if (qA && qB) {
+                return (
+                  <div key={qNum} className="official-choice-block">
+                    <div className="official-q-row">
+                      <span className="q-num">{qNum}. (a)</span>
+                      <span className="q-text">{qA.text}</span>
+                      <span className="q-co-bloom">
+                        ({qA.co}, {qA.bloom})
+                      </span>
+                      <span className="q-marks">({qA.marks})</span>
+                    </div>
+                    <div className="choice-or-label">OR</div>
+                    <div className="official-q-row">
+                      <span className="q-num">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(b)</span>
+                      <span className="q-text">{qB.text}</span>
+                      <span className="q-co-bloom">
+                        ({qB.co}, {qB.bloom})
+                      </span>
+                      <span className="q-marks">({qB.marks})</span>
+                    </div>
                   </div>
-                  <div className="choice-or-label">OR</div>
-                  <div className="official-q-row">
-                    <span className="q-num">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;(b)</span>
-                    <span className="q-text">{qB.text}</span>
-                    <span className="q-co-bloom">
-                      ({qB.co}, {qB.bloom})
-                    </span>
-                    <span className="q-marks">({qB.marks})</span>
-                  </div>
-                </div>
-              );
+                );
+              }
             }
 
             return list.map((q) => (
@@ -128,79 +127,87 @@ export const OfficialPaperPreview: React.FC = () => {
 
       {/* Printable Paper Document Sheet */}
       <div className="printable-paper-sheet">
-        {/* Register Number Box */}
-        <div className="reg-num-container">
-          <span className="reg-lbl">Reg. No. :</span>
-          <div className="reg-boxes">
-            {Array.from({ length: 12 }).map((_, i) => (
-              <div key={i} className="reg-box" />
-            ))}
-          </div>
-        </div>
+        <table className="print-page-table">
+          <thead>
+            <tr>
+              <td className="print-page-margin" />
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td className="print-page-body">
+                {/* Institution Masthead with Logo */}
+                <div className="inst-masthead-row">
+                  <img
+                    src={mvitLogo}
+                    alt="Manakula Vinayagar Institute of Technology Logo"
+                    className="inst-logo"
+                  />
+                  <div className="inst-masthead-text">
+                    <h1 className="inst-title">MANAKULA VINAYAGAR</h1>
+                    <div className="inst-title-rule" />
+                    <div className="inst-subtitle-main">INSTITUTE OF TECHNOLOGY</div>
+                    <div className="inst-autonomous">An Autonomous Institution</div>
+                    <div className="inst-accred">
+                      Affiliated to Pondicherry University, Approved by AICTE, New Delhi,
+                    </div>
+                    <div className="inst-accred">Accredited by NAAC with &apos;A&apos; Grade</div>
+                    <div className="inst-accred">Kalitheerthalkuppam, Puducherry- 605 107.</div>
+                  </div>
+                </div>
 
-        {/* Institution Masthead with Logo */}
-        <div className="inst-masthead-row">
-          <img
-            src={mvitLogo}
-            alt="Manakula Vinayagar Institute of Technology Logo"
-            className="inst-logo"
-          />
-          <div className="inst-masthead-text">
-            <h1 className="inst-title">MANAKULA VINAYAGAR</h1>
-            <div className="inst-title-rule" />
-            <div className="inst-subtitle-main">INSTITUTE OF TECHNOLOGY</div>
-            <div className="inst-autonomous">An Autonomous Institution</div>
-            <div className="inst-accred">
-              Affiliated to Pondicherry University, Approved by AICTE, New Delhi,
-            </div>
-            <div className="inst-accred">Accredited by NAAC with &apos;A&apos; Grade</div>
-            <div className="inst-accred">Kalitheerthalkuppam, Puducherry- 605 107.</div>
-          </div>
-        </div>
+                {/* Examination Details Header */}
+                <div className="inst-header-block">
+                  <h2 className="exam-title">
+                    B.E. / B.TECH. DEGREE END SEMESTER EXAMINATIONS ({paper.examDate})
+                  </h2>
+                  <div className="sem-info">
+                    {formatOrdinalSemester(paper.semester)} — {departmentName}
+                  </div>
+                  <h3 className="course-code-title">
+                    {paper.subjectCode} — {paper.subjectName.toUpperCase()}
+                  </h3>
+                  <div className="reg-duration-row">
+                    <span>(Regulation {paper.regulation})</span>
+                  </div>
+                  <div className="time-marks-row">
+                    <span>Time : {paper.durationHours}</span>
+                    <span>Maximum : {paper.maxMarks} Marks</span>
+                  </div>
+                </div>
 
-        {/* Examination Details Header */}
-        <div className="inst-header-block">
-          <h2 className="exam-title">
-            B.E. / B.TECH. DEGREE END SEMESTER EXAMINATIONS ({paper.examDate})
-          </h2>
-          <div className="sem-info">
-            {formatOrdinalSemester(paper.semester)} — {departmentName}
-          </div>
-          <h3 className="course-code-title">
-            {paper.subjectCode} — {paper.subjectName.toUpperCase()}
-          </h3>
-          <div className="reg-duration-row">
-            <span>(Regulation {paper.regulation})</span>
-          </div>
-          <div className="time-marks-row">
-            <span>Time : {paper.durationHours}</span>
-            <span>Maximum : {paper.maxMarks} Marks</span>
-          </div>
-        </div>
+                <hr className="header-divider" />
 
-        <hr className="header-divider" />
+                <div className="instruction-box">
+                  <strong>Answer ALL Questions</strong>
+                </div>
 
-        <div className="instruction-box">
-          <strong>Answer ALL Questions</strong>
-        </div>
+                {sections.map(renderSection)}
 
-        {sections.map(renderSection)}
-
-        {/* Signature & Security Seal Footer */}
-        <div className="official-signature-block mt-12">
-          <div className="sig-box">
-            <span className="sig-line" />
-            <span className="sig-title">Question Paper Setter</span>
-          </div>
-          <div className="sig-box">
-            <span className="sig-line" />
-            <span className="sig-title">HOD / Chief Examiner</span>
-          </div>
-          <div className="sig-box">
-            <span className="sig-line" />
-            <span className="sig-title">Controller of Examinations</span>
-          </div>
-        </div>
+                {/* Signature & Security Seal Footer */}
+                <div className="official-signature-block mt-12">
+                  <div className="sig-box">
+                    <span className="sig-line" />
+                    <span className="sig-title">Question Paper Setter</span>
+                  </div>
+                  <div className="sig-box">
+                    <span className="sig-line" />
+                    <span className="sig-title">HOD / Chief Examiner</span>
+                  </div>
+                  <div className="sig-box">
+                    <span className="sig-line" />
+                    <span className="sig-title">Controller of Examinations</span>
+                  </div>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td className="print-page-margin" />
+            </tr>
+          </tfoot>
+        </table>
       </div>
 
       <style>{`
@@ -219,30 +226,6 @@ export const OfficialPaperPreview: React.FC = () => {
           font-family: 'Times New Roman', Times, serif;
           position: relative;
           border: 1px solid #cbd5e1;
-        }
-
-        .reg-num-container {
-          display: flex;
-          align-items: center;
-          justify-content: flex-end;
-          gap: 10px;
-          margin-bottom: 14px;
-        }
-
-        .reg-lbl {
-          font-size: 14px;
-          font-weight: bold;
-        }
-
-        .reg-boxes {
-          display: flex;
-          gap: 2px;
-        }
-
-        .reg-box {
-          width: 20px;
-          height: 24px;
-          border: 1px solid #000000;
         }
 
         .inst-masthead-row {
@@ -433,6 +416,21 @@ export const OfficialPaperPreview: React.FC = () => {
           font-weight: bold;
         }
 
+        .print-page-table {
+          width: 100%;
+          border-collapse: collapse;
+        }
+
+        .print-page-table thead,
+        .print-page-table tfoot {
+          display: none;
+        }
+
+        .print-page-body {
+          padding: 0;
+          vertical-align: top;
+        }
+
         @media print {
           .official-export-page {
             max-width: none !important;
@@ -444,8 +442,21 @@ export const OfficialPaperPreview: React.FC = () => {
           .printable-paper-sheet {
             box-shadow: none !important;
             border: none !important;
-            padding: 0 !important;
+            padding: 0 16mm !important;
             width: 100% !important;
+          }
+
+          .print-page-table thead {
+            display: table-header-group;
+          }
+
+          .print-page-table tfoot {
+            display: table-footer-group;
+          }
+
+          .print-page-margin {
+            height: 14mm;
+            padding: 0;
           }
         }
       `}</style>

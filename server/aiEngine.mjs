@@ -584,7 +584,7 @@ function buildBlueprintSlotPlan(subject, selectedUnits, blueprint) {
   const unitsList = selectedUnits.length ? selectedUnits : [1, 2, 3, 4, 5];
 
   for (const part of parts) {
-    const isEitherOr = /either|or/i.test(part.choice || '') || part.partName === 'Part B';
+    const isEitherOr = /\beither\b|\bor\b/i.test(part.choice || '') || part.partName === 'Part B';
     const sectionName = part.partName;
     const typeLabel =
       part.marksPerQuestion <= 4
