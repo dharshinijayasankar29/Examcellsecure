@@ -26,10 +26,6 @@ import {
   FileText
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-<<<<<<< HEAD
-=======
-import { Breadcrumb } from '../common/Breadcrumb';
->>>>>>> a66d7b6012802f8331f885407bbf36fa00899106
 import type { StudyMaterialType } from '../../types';
 import { uploadStudyMaterialFile } from '../../services/examcellService';
 
@@ -503,7 +499,6 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
     <div className="blueprint-container">
       {!isControlled && (
         <>
-<<<<<<< HEAD
           {/* Page Header */}
           <div className="page-header">
             <div>
@@ -518,24 +513,6 @@ export const BlueprintView: React.FC<BlueprintViewProps> = ({
               </p>
             </div>
 
-=======
-          <Breadcrumb />
-
-          {/* Page Header */}
-          <div className="page-header">
-            <div>
-              <h2 className="page-title">
-                <Layers size={20} className="text-blue-600" />
-                Set Up Exam Paper
-              </h2>
-              <p className="page-subtitle">
-                {wizardStep === 0
-                  ? 'Start by adding your reference file, then configure the exam paper step by step.'
-                  : `Step ${wizardStep} of 5 — ${selectedSubject.code} (${selectedSubject.name})`}
-              </p>
-            </div>
-
->>>>>>> a66d7b6012802f8331f885407bbf36fa00899106
             {wizardStep > 0 && (
               <div className="header-actions">
                 {wizardStep === 5 && (
