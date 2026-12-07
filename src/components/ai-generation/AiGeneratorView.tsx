@@ -14,7 +14,6 @@ import {
   Plus
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Breadcrumb } from '../common/Breadcrumb';
 import type { StudyMaterialType } from '../../types';
 import { generatePaperApi, uploadStudyMaterialFile } from '../../services/examcellService';
 
@@ -88,10 +87,10 @@ export const AiGeneratorView: React.FC = () => {
 
   const progressSteps = [
     `Loading syllabus, unit notes & previous papers for ${selectedSubject}...`,
-    `Scanning ${subjectBankCount} question-bank items & ${subjectMaterials.length} attached reference docs...`,
+    `Extracting syllabus subtopics & checking ${subjectBankCount} bank items for anti-clone filtering...`,
     `Computing Easy (${easyPct}%), Moderate (${modPct}%), Hard (${hardPct}%) & Bloom constraints...`,
-    `Running logical synthesis via ${aiStatus?.ollama?.online ? `Ollama (${aiConfig.ollamaModel})` : 'AI Engine / Cloud Fallback'}...`,
-    'Checking semantic similarity against previous year papers to block repeats...',
+    `Applying SKILL.md paper-setting rules via ${aiStatus?.ollama?.online ? `Ollama (${aiConfig.ollamaModel})` : 'AI Engine / Cloud Fallback'}...`,
+    'Blocking single-word paraphrases & duplicate stems across paired questions...',
     'Validating total marks & saving generated paper to Appwrite...'
   ];
 
@@ -204,8 +203,6 @@ export const AiGeneratorView: React.FC = () => {
 
   return (
     <div className="generator-container">
-      <Breadcrumb />
-
       <div className="page-header">
         <div>
           <h2 className="page-title">

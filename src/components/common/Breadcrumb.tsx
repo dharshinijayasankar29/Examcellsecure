@@ -28,7 +28,7 @@ export const Breadcrumb: React.FC = () => {
     <nav className="breadcrumb-nav">
       <button className="breadcrumb-home-btn" onClick={() => setActiveTab('dashboard')}>
         <Home size={14} />
-        <span>Exam Cell</span>
+        <span>QuestX</span>
       </button>
       <ChevronRight size={14} className="text-muted" />
       <span className="breadcrumb-current">{getBreadcrumbTitle(activeTab)}</span>

@@ -471,7 +471,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         question: targetQ,
         reason,
         customInstruction: customText,
-        existingQuestions: questions,
+        existingQuestions: [...questions, ...paper.questions],
         aiConfig
       });
       replacementText = aiRes.text || replacementText;

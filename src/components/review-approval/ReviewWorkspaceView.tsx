@@ -8,12 +8,20 @@ import {
   X
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Breadcrumb } from '../common/Breadcrumb';
 import type { GeneratedPaperQuestion } from '../../types';
 
 export const ReviewWorkspaceView: React.FC = () => {
   const { paper, regenerateQuestion, approvePaper, lockPaper, setActiveTab } = useApp();
   const [selectedPaperQ, setSelectedPaperQ] = useState<GeneratedPaperQuestion | null>(paper.questions[0] || null);
+  const activeSelectedQ =
+    (selectedPaperQ &&
+      paper.questions.find(
+        (q) =>
+          q.id === selectedPaperQ.id ||
+          (q.questionNumber === selectedPaperQ.questionNumber && q.subNumber === selectedPaperQ.subNumber)
+      )) ||
+    paper.questions[0] ||
+    null;
 
   const dynamicValidationRules = [
     {
@@ -54,9 +62,9 @@ export const ReviewWorkspaceView: React.FC = () => {
   };
 
   const handleConfirmRegenerate = async () => {
-    if (!selectedPaperQ) return;
+    if (!activeSelectedQ) return;
     setIsRegenerating(true);
-    await regenerateQuestion(selectedPaperQ.id, regenReason, customInstruction);
+    await regenerateQuestion(activeSelectedQ.id, regenReason, customInstruction);
     setIsRegenerating(false);
     setIsRegenModalOpen(false);
     setCustomInstruction('');
@@ -64,8 +72,6 @@ export const ReviewWorkspaceView: React.FC = () => {
 
   return (
     <div className="review-workspace-container">
-      <Breadcrumb />
-
       {/* Page Header */}
       <div className="page-header">
         <div>
@@ -151,7 +157,7 @@ export const ReviewWorkspaceView: React.FC = () => {
               .map((q) => (
                 <div
                   key={q.id}
-                  className={`paper-q-item ${selectedPaperQ?.id === q.id ? 'active-q' : ''}`}
+                  className={`paper-q-item ${activeSelectedQ?.id === q.id ? 'active-q' : ''}`}
                   onClick={() => setSelectedPaperQ(q)}
                 >
                   <div className="q-num-col">{q.questionNumber}.</div>
@@ -174,7 +180,7 @@ export const ReviewWorkspaceView: React.FC = () => {
               .map((q) => (
                 <div
                   key={q.id}
-                  className={`paper-q-item ${selectedPaperQ?.id === q.id ? 'active-q' : ''}`}
+                  className={`paper-q-item ${activeSelectedQ?.id === q.id ? 'active-q' : ''}`}
                   onClick={() => setSelectedPaperQ(q)}
                 >
                   <div className="q-num-col">
@@ -200,7 +206,7 @@ export const ReviewWorkspaceView: React.FC = () => {
               .map((q) => (
                 <div
                   key={q.id}
-                  className={`paper-q-item ${selectedPaperQ?.id === q.id ? 'active-q' : ''}`}
+                  className={`paper-q-item ${activeSelectedQ?.id === q.id ? 'active-q' : ''}`}
                   onClick={() => setSelectedPaperQ(q)}
                 >
                   <div className="q-num-col">{q.questionNumber}.</div>
@@ -219,38 +225,38 @@ export const ReviewWorkspaceView: React.FC = () => {
         {/* Right: Inspector + Validation */}
         <div className="review-right-column">
           {/* Question Inspector Card */}
-          {selectedPaperQ ? (
+          {activeSelectedQ ? (
             <div className="card-panel">
               <div className="card-panel-header">
-                <h3>Question {selectedPaperQ.questionNumber} Details</h3>
-                <span className="badge badge-info">{selectedPaperQ.section}</span>
+                <h3>Question {activeSelectedQ.questionNumber} Details</h3>
+                <span className="badge badge-info">{activeSelectedQ.section}</span>
               </div>
 
               <div className="q-inspector-body">
                 <div className="q-preview-box font-medium text-sm text-primary mb-3">
-                  "{selectedPaperQ.text}"
+                  "{activeSelectedQ.text}"
                 </div>
 
                 <div className="inspector-stats-grid">
                   <div className="stat-card">
                     <span className="lbl">Originality</span>
-                    <span className="val text-green-600">{selectedPaperQ.noveltyScore}%</span>
+                    <span className="val text-green-600">{activeSelectedQ.noveltyScore}%</span>
                   </div>
                   <div className="stat-card">
                     <span className="lbl">Duplicate Risk</span>
-                    <span className="val text-blue-600">{selectedPaperQ.duplicateRisk}</span>
+                    <span className="val text-blue-600">{activeSelectedQ.duplicateRisk}</span>
                   </div>
                   <div className="stat-card">
                     <span className="lbl">Difficulty</span>
-                    <span className="val">{selectedPaperQ.difficulty}</span>
+                    <span className="val">{activeSelectedQ.difficulty}</span>
                   </div>
                   <div className="stat-card">
                     <span className="lbl">Cognitive Level</span>
-                    <span className="val">{selectedPaperQ.bloom}</span>
+                    <span className="val">{activeSelectedQ.bloom}</span>
                   </div>
                   <div className="stat-card">
                     <span className="lbl">Course Goal</span>
-                    <span className="val">{selectedPaperQ.co}</span>
+                    <span className="val">{activeSelectedQ.co}</span>
                   </div>
                   <div className="stat-card">
                     <span className="lbl">Syllabus Match</span>
@@ -263,7 +269,7 @@ export const ReviewWorkspaceView: React.FC = () => {
                     <button
                       className="btn-secondary"
                       style={{width:'100%', justifyContent:'center'}}
-                      onClick={() => handleOpenRegenModal(selectedPaperQ)}
+                      onClick={() => handleOpenRegenModal(activeSelectedQ)}
                     >
                       <RefreshCw size={14} /> Replace This Question
                     </button>
@@ -302,11 +308,11 @@ export const ReviewWorkspaceView: React.FC = () => {
       </div>
 
       {/* Regenerate Single Question Modal */}
-      {isRegenModalOpen && selectedPaperQ && (
+      {isRegenModalOpen && activeSelectedQ && (
         <div className="modal-overlay" onClick={() => setIsRegenModalOpen(false)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>Regenerate Question {selectedPaperQ.questionNumber}</h3>
+              <h3>Regenerate Question {activeSelectedQ.questionNumber}</h3>
               <button className="btn-icon" onClick={() => setIsRegenModalOpen(false)}>
                 <X size={18} />
               </button>
@@ -314,8 +320,8 @@ export const ReviewWorkspaceView: React.FC = () => {
 
             <div className="modal-body">
               <p className="text-xs text-muted">
-                This operation replaces ONLY question {selectedPaperQ.questionNumber} while preserving
-                blueprint constraints (Unit {selectedPaperQ.unit}, {selectedPaperQ.marks} Marks, {selectedPaperQ.bloom}).
+                This operation replaces ONLY question {activeSelectedQ.questionNumber} while preserving
+                blueprint constraints (Unit {activeSelectedQ.unit}, {activeSelectedQ.marks} Marks, {activeSelectedQ.bloom}).
               </p>
 
               <div className="form-group">

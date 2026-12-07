@@ -162,6 +162,16 @@ app.post('/api/materials/upload', upload.single('file'), async (req, res) => {
       return res.status(400).json({ error: 'No file uploaded' });
     }
 
+    // Multer decodes multipart filenames as latin1 by default; recover UTF-8 characters cleanly
+    const decodedName = (() => {
+      try {
+        const utf8 = Buffer.from(file.originalname, 'latin1').toString('utf8');
+        return utf8.includes('\uFFFD') ? file.originalname : utf8;
+      } catch {
+        return file.originalname;
+      }
+    })();
+
     const subjectCode = String(req.body.subjectCode || 'CS3501');
     const unitRaw = req.body.unit;
     const unit = unitRaw && unitRaw !== 'all' ? Number(unitRaw) : 0;
@@ -170,14 +180,14 @@ app.post('/api/materials/upload', upload.single('file'), async (req, res) => {
 
     const extractedText = await extractTextFromBuffer(
       file.buffer,
-      file.originalname,
+      decodedName,
       file.mimetype
     );
 
     let fileId = '';
     if (projectId && bucketId) {
       try {
-        const inputFile = InputFile.fromBuffer(file.buffer, file.originalname);
+        const inputFile = InputFile.fromBuffer(file.buffer, decodedName);
         const uploadedFile = await runStorageOp((st) =>
           st.createFile(bucketId, ID.unique(), inputFile)
         );
@@ -187,7 +197,7 @@ app.post('/api/materials/upload', upload.single('file'), async (req, res) => {
       }
     }
 
-    const trimmedText = (extractedText || `[Uploaded file: ${file.originalname}]`).slice(0, 64000);
+    const trimmedText = (extractedText || `[Uploaded file: ${decodedName}]`).slice(0, 64000);
     const summary = trimmedText.slice(0, 350).replace(/\s+/g, ' ');
 
     let savedDoc = null;
@@ -197,7 +207,7 @@ app.post('/api/materials/upload', upload.single('file'), async (req, res) => {
           subjectCode,
           unit,
           materialType,
-          fileName: file.originalname,
+          fileName: decodedName,
           fileId,
           mimeType: file.mimetype || 'application/octet-stream',
           extractedText: trimmedText,
@@ -220,7 +230,7 @@ app.post('/api/materials/upload', upload.single('file'), async (req, res) => {
         subjectCode,
         unit,
         materialType,
-        fileName: file.originalname,
+        fileName: decodedName,
         fileId,
         extractedText: trimmedText,
         summary,
@@ -403,5 +413,5 @@ app.post('/api/ai/regenerate-question', async (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`ExamCell AI & Appwrite Bridge listening on http://127.0.0.1:${PORT}`);
+  console.log(`QuestX AI & Appwrite Bridge listening on http://127.0.0.1:${PORT}`);
 });

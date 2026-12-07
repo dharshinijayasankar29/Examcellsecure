@@ -1,6 +1,5 @@
 import React from 'react';
 import { PieChart } from 'lucide-react';
-import { Breadcrumb } from '../common/Breadcrumb';
 import { useApp } from '../../context/AppContext';
 
 export const QuestionIntelligenceView: React.FC = () => {
@@ -24,8 +23,6 @@ export const QuestionIntelligenceView: React.FC = () => {
 
   return (
     <div className="analytics-container">
-      <Breadcrumb />
-
       <div className="page-header">
         <div>
           <h2 className="page-title">

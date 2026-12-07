@@ -11,7 +11,6 @@ import {
   Brain
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Breadcrumb } from '../common/Breadcrumb';
 import type { Question, BloomLevel, Difficulty, QuestionType } from '../../types';
 import { analyzeQuestionApi } from '../../services/examcellService';
 import { UploadWizardModal } from './UploadWizardModal';
@@ -167,41 +166,49 @@ export const QuestionBankView: React.FC = () => {
 
   return (
     <div className="question-bank-container">
-      <Breadcrumb />
-
       {/* Page Header */}
-      <div className="page-header flex-col align-start gap-3">
-        <div className="module-header-title w-full">
+      <div className="qbank-header">
+        <div className="module-header-title" style={{ marginBottom: '12px' }}>
           <div>
             <h2 className="page-title">
-              <Database size={22} className="text-blue-600 inline-block mr-2" />
+              <Database size={20} style={{ color: 'var(--brand-accent)' }} />
               Question Bank
             </h2>
-            <p className="page-subtitle">
-              Browse, search, and manage all exam questions in one place.
-            </p>
           </div>
         </div>
 
         {/* Sub-navigation tabs */}
-        <div className="module-subnav-bar w-full">
+        <div className="module-subnav-bar" role="tablist" aria-label="Question Bank sections">
           <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'repository'}
             className={`subnav-btn ${subTab === 'repository' ? 'active' : ''}`}
             onClick={() => setSubTab('repository')}
           >
-            <Database size={15} /> All Questions
+            <Database size={15} />
+            <span>All Questions</span>
+            <span className="subnav-count">{questions.length}</span>
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'upload'}
             className={`subnav-btn ${subTab === 'upload' ? 'active' : ''}`}
             onClick={() => setSubTab('upload')}
           >
-            <UploadCloud size={15} /> Upload Questions
+            <UploadCloud size={15} />
+            <span>Upload Questions</span>
           </button>
           <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'health'}
             className={`subnav-btn ${subTab === 'health' ? 'active' : ''}`}
             onClick={() => setSubTab('health')}
           >
-            <Activity size={15} /> Health & Stats
+            <Activity size={15} />
+            <span>Health &amp; Stats</span>
           </button>
         </div>
       </div>
@@ -617,23 +624,15 @@ export const QuestionBankView: React.FC = () => {
           margin: 0 auto;
         }
 
-        .page-header {
+        .qbank-header {
           display: flex;
-          align-items: center;
-          justify-content: space-between;
-          margin-bottom: 20px;
+          flex-direction: column;
         }
 
         .page-title {
           font-size: 21px;
           font-weight: 700;
           color: var(--text-primary);
-        }
-
-        .page-subtitle {
-          font-size: 13px;
-          color: var(--text-muted);
-          margin-top: 3px;
         }
 
         .qbank-action-bar {

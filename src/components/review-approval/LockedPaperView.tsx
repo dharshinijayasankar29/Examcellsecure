@@ -1,15 +1,12 @@
 import React from 'react';
 import { Lock, Printer, Eye, CheckCircle2, ShieldCheck, FileCheck2, Hash, Calendar, UserCheck } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Breadcrumb } from '../common/Breadcrumb';
 
 export const LockedPaperView: React.FC = () => {
   const { paper, setActiveTab } = useApp();
 
   return (
     <div className="locked-container">
-      <Breadcrumb />
-
       <div className="page-header">
         <div>
           <h2 className="page-title">

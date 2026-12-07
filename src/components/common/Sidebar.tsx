@@ -168,8 +168,10 @@ export const Sidebar: React.FC = () => {
           width: 220px;
           flex-shrink: 0;
           background-color: var(--sidebar-bg);
-          height: 100%;
-          position: relative;
+          position: fixed;
+          top: 64px;
+          left: 0;
+          bottom: 0;
           display: flex;
           flex-direction: column;
           border-right: 1px solid rgba(255, 255, 255, 0.06);

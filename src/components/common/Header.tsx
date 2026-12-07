@@ -51,7 +51,7 @@ export const Header: React.FC = () => {
           </div>
           <div className="logo-text-group">
             <div className="brand-title-row">
-              <span className="brand-name">ExamCell</span>
+              <span className="brand-name">QuestX</span>
             </div>
             <span className="brand-subtitle">MVIT Examination Management System</span>
           </div>
@@ -144,7 +144,7 @@ export const Header: React.FC = () => {
                 }}
               >
                 <LogOut size={15} />
-                <span>Log Out of ExamCell</span>
+                <span>Log Out of QuestX</span>
               </button>
             </div>
           )}
@@ -162,7 +162,10 @@ export const Header: React.FC = () => {
           align-items: center;
           justify-content: space-between;
           padding: 0 24px;
-          position: relative;
+          position: fixed;
+          top: 0;
+          left: 0;
+          right: 0;
           z-index: 40;
           box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
           backdrop-filter: blur(8px);

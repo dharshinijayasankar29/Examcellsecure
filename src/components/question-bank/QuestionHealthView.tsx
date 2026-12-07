@@ -15,7 +15,6 @@ import {
   X
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
-import { Breadcrumb } from '../common/Breadcrumb';
 import type { UnitHealth } from '../../types';
 
 export const QuestionHealthView: React.FC = () => {
@@ -138,8 +137,6 @@ export const QuestionHealthView: React.FC = () => {
 
   return (
     <div className="health-container">
-      <Breadcrumb />
-
       {/* Page Header */}
       <div className="page-header">
         <div>

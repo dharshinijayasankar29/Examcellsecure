@@ -82,7 +82,7 @@ export const LoginPage: React.FC = () => {
               />
             </div>
 
-            <h1 className="brand-title-light">ExamSecure</h1>
+            <h1 className="brand-title-light">QuestX</h1>
             <p className="brand-subtitle-light">
               Autonomous Examination & Question Paper Security Management
             </p>

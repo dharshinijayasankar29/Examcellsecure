@@ -1,4 +1,172 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { computeTextSimilarity } from './documentParser.mjs';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SKILL_MD_PATH = path.resolve(__dirname, '../.agents/skills/exam-paper-generator/SKILL.md');
+
+/**
+ * Loads the exam-paper-generator SKILL.md body (stripping YAML frontmatter)
+ * so every AI generation call enforces its rules directly.
+ */
+function loadExamPaperSkillInstructions() {
+  try {
+    const raw = fs.readFileSync(SKILL_MD_PATH, 'utf8');
+    return raw.replace(/^---[\s\S]*?---\s*/, '').trim();
+  } catch {
+    return 'Generate original university examination questions strictly grounded in the syllabus. Never copy or tweak 1-4 words of previous papers or repeat opening stems.';
+  }
+}
+
+const STOP_WORDS = new Set([
+  'the', 'and', 'for', 'with', 'that', 'this', 'from', 'into', 'your', 'about',
+  'what', 'which', 'when', 'where', 'how', 'why', 'explain', 'define', 'illustrate',
+  'describe', 'discuss', 'compare', 'contrast', 'analyze', 'design', 'evaluate',
+  'apply', 'give', 'example', 'concrete', 'marks', 'unit', 'using', 'based'
+]);
+
+function normalizeContentWords(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length > 2 && !STOP_WORDS.has(w));
+}
+
+function countWordDiff(a, b) {
+  const wordsA = new Set(normalizeContentWords(a));
+  const wordsB = new Set(normalizeContentWords(b));
+  if (wordsA.size === 0 || wordsB.size === 0) return 99;
+  let diff = 0;
+  for (const w of wordsA) if (!wordsB.has(w)) diff += 1;
+  for (const w of wordsB) if (!wordsA.has(w)) diff += 1;
+  return diff;
+}
+
+function getOpeningStem(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/^\([ivx]+\)\s*/i, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .slice(0, 5)
+    .join(' ');
+}
+
+function checkQuestionOriginality(candidateText, { previousLines = [], bankTexts = [], acceptedTexts = [], cutoff = 0.45 } = {}) {
+  const clean = String(candidateText || '').trim();
+  if (clean.length < 18) return { ok: false, reason: 'Too short' };
+  const stem = getOpeningStem(clean);
+
+  for (const prev of [...previousLines, ...bankTexts]) {
+    if (computeTextSimilarity(clean, prev) >= cutoff || countWordDiff(clean, prev) <= 3) {
+      return { ok: false, reason: 'Paraphrases or tweaks <=3 words of existing/previous question' };
+    }
+  }
+  for (const existing of acceptedTexts) {
+    const sim = computeTextSimilarity(clean, existing);
+    const diff = countWordDiff(clean, existing);
+    if (sim >= 0.45 || diff <= 3 || (stem && stem.length > 16 && stem === getOpeningStem(existing))) {
+      return { ok: false, reason: 'Repeats wording or opening stem of another slot in this paper' };
+    }
+  }
+  return { ok: true };
+}
+
+function extractSyllabusSubtopics(subject, selectedUnits, studyMaterials) {
+  const topicsByUnit = new Map();
+  const pushTopic = (unitNum, raw) => {
+    const cleaned = String(raw || '').replace(/^[-•*\d.)\s]+/, '').replace(/\s+/g, ' ').trim();
+    if (
+      cleaned.length < 4 ||
+      cleaned.length > 72 ||
+      /^(unit|module|part|semester|regulation|course|outcome|textbook|reference|hours|credits|total|page|co\d)/i.test(cleaned) ||
+      /^\d+$/.test(cleaned)
+    ) {
+      return;
+    }
+    if (!topicsByUnit.has(unitNum)) topicsByUnit.set(unitNum, []);
+    const list = topicsByUnit.get(unitNum);
+    if (!list.some((t) => t.toLowerCase() === cleaned.toLowerCase())) list.push(cleaned);
+  };
+
+  for (const mat of studyMaterials) {
+    if (mat.materialType === 'previous_paper' || !mat.extractedText) continue;
+    let activeUnit = mat.unit && mat.unit >= 1 && mat.unit <= 5 ? mat.unit : 0;
+    for (const line of String(mat.extractedText).split(/\r?\n/)) {
+      const unitHeading = line.match(/\bunit\s*[-:]?\s*([1-5]|I{1,3}|IV|V)\b/i);
+      if (unitHeading && line.length < 90) {
+        const roman = { I: 1, II: 2, III: 3, IV: 4, V: 5 };
+        activeUnit = roman[unitHeading[1].toUpperCase()] || Number(unitHeading[1]) || activeUnit;
+        const afterColon = line.split(/[:\-–—]/).slice(1).join(' ').trim();
+        if (afterColon && activeUnit) {
+          for (const seg of afterColon.split(/[;,•|]/)) pushTopic(activeUnit, seg);
+        }
+        continue;
+      }
+      if (!activeUnit || !selectedUnits.includes(activeUnit)) continue;
+      const segs = line.split(/[;,•|]/);
+      if (segs.length >= 2 && segs.length <= 10) {
+        for (const seg of segs) pushTopic(activeUnit, seg);
+      } else if (line.trim().length >= 8 && line.trim().length <= 68 && !/[.?!]$/.test(line.trim())) {
+        pushTopic(activeUnit, line);
+      }
+    }
+  }
+
+  for (const uNum of selectedUnits) {
+    const unitTitle = (subject.units?.find((u) => u.number === uNum)?.name || `Unit ${uNum}`).trim();
+    if ((topicsByUnit.get(uNum) || []).length < 3) {
+      for (const fallback of [
+        `${unitTitle} representation and formulation`,
+        `${unitTitle} algorithmic execution`,
+        `${unitTitle} constraint and edge-case handling`,
+        `${unitTitle} evaluation and failure modes`
+      ]) {
+        pushTopic(uNum, fallback);
+      }
+    }
+  }
+  return topicsByUnit;
+}
+
+const FALLBACK_DOMAINS = [
+  'hospital emergency triage',
+  'automated banking fraud detection',
+  'autonomous warehouse robotics',
+  'competitive game AI strategy',
+  'smart-grid fault monitoring',
+  'logistics fleet routing'
+];
+
+function synthesizeGroundedFallback(slot, subject, subtopic, offset = 0) {
+  const domain = FALLBACK_DOMAINS[(slot.questionNumber + slot.unit + offset) % FALLBACK_DOMAINS.length];
+  const angle = (slot.questionNumber + offset + (slot.subNumber === '(b)' ? 2 : 0)) % 5;
+
+  if (slot.marks <= 4) {
+    const shortTemplates = [
+      `Differentiate two design choices within ${subtopic} on precision and computational cost.`,
+      `Why can a naïve assumption in ${subtopic} break down inside ${domain}? State one fix.`,
+      `Trace one execution step of ${subtopic} and state its stopping condition or update rule.`,
+      `Give one measurable benefit and one operational limitation of ${subtopic} in ${domain}.`,
+      `Identify two boundary conditions where ${subtopic} requires explicit constraint checks.`
+    ];
+    return shortTemplates[angle];
+  }
+
+  const m1 = Math.max(4, Math.floor(slot.marks * 0.4));
+  const m2 = slot.marks - m1;
+  const longTemplates = [
+    `(i) Formulate the core mechanism and assumptions of ${subtopic} in ${slot.unitTitle} (${m1} Marks). (ii) Apply this formulation to ${domain}, tracing edge cases and trade-offs (${m2} Marks).`,
+    `Design an end-to-end workflow using ${subtopic} (${slot.unitTitle}) for ${domain} under strict latency and reliability constraints, specifying state representation and validation.`,
+    `Construct a step-by-step worked trace of ${subtopic} on a concrete problem instance for ${domain}, analyzing intermediate states and asymptotic complexity.`,
+    `A deployed ${subtopic} pipeline for ${domain} degrades under noisy inputs and distribution shift. Diagnose the root causes and propose a corrected architecture.`,
+    `Compare three strategies within ${subtopic} across scalability, interpretability, and error resilience, justifying the best choice for ${domain}.`
+  ];
+  return longTemplates[angle];
+}
 
 /**
  * Safely parses JSON from an LLM response (handles markdown code fences or prose wrapping).
@@ -31,6 +199,7 @@ function extractJson(raw) {
 async function callOllama(systemPrompt, userPrompt, overrideConfig = {}) {
   const baseUrl = (overrideConfig.ollamaBaseUrl || process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
   const model = overrideConfig.ollamaModel || process.env.OLLAMA_MODEL || 'qwen2.5:7b';
+  const temperature = typeof overrideConfig.temperature === 'number' ? overrideConfig.temperature : 0.3;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 90000);
@@ -45,7 +214,7 @@ async function callOllama(systemPrompt, userPrompt, overrideConfig = {}) {
         format: 'json',
         stream: false,
         options: {
-          temperature: 0.3,
+          temperature,
           num_ctx: 8192
         },
         messages: [
@@ -73,6 +242,7 @@ async function callOllama(systemPrompt, userPrompt, overrideConfig = {}) {
  */
 async function callCloudOnlineAI(systemPrompt, userPrompt, overrideConfig = {}) {
   const provider = (overrideConfig.cloudProvider || process.env.CLOUD_AI_PROVIDER || 'groq').toLowerCase();
+  const temperature = typeof overrideConfig.temperature === 'number' ? overrideConfig.temperature : 0.3;
   const groqKey = overrideConfig.groqApiKey || process.env.GROQ_API_KEY;
   const geminiKey = overrideConfig.geminiApiKey || process.env.GEMINI_API_KEY;
   const openrouterKey = overrideConfig.openrouterApiKey || process.env.OPENROUTER_API_KEY;
@@ -91,7 +261,7 @@ async function callCloudOnlineAI(systemPrompt, userPrompt, overrideConfig = {}) 
       },
       body: JSON.stringify({
         model,
-        temperature: 0.3,
+        temperature,
         response_format: { type: 'json_object' },
         messages: [
           { role: 'system', content: systemPrompt },
@@ -113,7 +283,7 @@ async function callCloudOnlineAI(systemPrompt, userPrompt, overrideConfig = {}) 
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         generationConfig: {
-          temperature: 0.3,
+          temperature,
           responseMimeType: 'application/json'
         },
         contents: [
@@ -141,7 +311,7 @@ async function callCloudOnlineAI(systemPrompt, userPrompt, overrideConfig = {}) 
       },
       body: JSON.stringify({
         model,
-        temperature: 0.3,
+        temperature,
         messages: [
           { role: 'system', content: systemPrompt },
           { role: 'user', content: userPrompt }
@@ -164,7 +334,7 @@ async function callCloudOnlineAI(systemPrompt, userPrompt, overrideConfig = {}) 
         signal: controller.signal,
         body: JSON.stringify({
           model: 'openai',
-          temperature: 0.3,
+          temperature,
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt }
@@ -533,7 +703,18 @@ export async function generatePaperWithAI({
   questionBank = [],
   aiConfig = {}
 }) {
-  const { slots, difficultyTargets } = buildBlueprintSlotPlan(subject, selectedUnits, blueprint);
+  const { slots: rawSlots, difficultyTargets } = buildBlueprintSlotPlan(subject, selectedUnits, blueprint);
+  const topicsByUnit = extractSyllabusSubtopics(subject, selectedUnits, studyMaterials);
+  const unitCursor = new Map();
+  const slots = rawSlots.map((slot) => {
+    const pool = topicsByUnit.get(slot.unit) || [slot.unitTitle];
+    const idx = unitCursor.get(slot.unit) || 0;
+    unitCursor.set(slot.unit, idx + 1);
+    return {
+      ...slot,
+      assignedTopic: pool[idx % pool.length]
+    };
+  });
 
   const syllabusDocs = studyMaterials
     .filter((m) => m.materialType === 'syllabus')
@@ -547,80 +728,70 @@ export async function generatePaperWithAI({
 
   const prevPaperDocs = studyMaterials
     .filter((m) => m.materialType === 'previous_paper')
-    .map((m) => `[PREVIOUS PAPER - DO NOT REPEAT: ${m.fileName}]\n${String(m.extractedText || '').slice(0, 2500)}`)
+    .map((m) => `[PREVIOUS PAPER - DO NOT COPY OR PARAPHRASE: ${m.fileName}]\n${String(m.extractedText || '').slice(0, 2500)}`)
     .join('\n\n');
 
   const bankMaterials = studyMaterials
     .filter((m) => m.materialType === 'question_bank')
-    .map((m) => `[UPLOADED QUESTION BANK: ${m.fileName}]\n${String(m.extractedText || '').slice(0, 2500)}`)
+    .map((m) => `[UPLOADED QUESTION BANK - DO NOT PARAPHRASE: ${m.fileName}]\n${String(m.extractedText || '').slice(0, 2500)}`)
     .join('\n\n');
 
   const subjectBankSnippet = questionBank
     .filter((q) => q.subjectCode === subject.code && selectedUnits.includes(q.unit))
-    .slice(0, 35)
-    .map((q) => `- [Unit ${q.unit} | ${q.marks}M | ${q.difficulty} | ${q.bloom}] ${q.text}`)
+    .slice(0, 30)
+    .map((q) => `- [Unit ${q.unit} | ${q.marks}M | ${q.difficulty}] ${q.text}`)
     .join('\n');
 
-  const systemPrompt = `You are an expert University Controller of Examinations AI Paper Setter.
-Your task:
-1. Deeply analyze the provided Syllabus, Unit-wise Notes, Question Bank, and Previous Year Question Papers.
-2. Generate one unique, high-quality academic question for EVERY slot in "slots".
-3. Strictly obey each slot's "marks", "unit", "targetDifficulty" ("Easy", "Moderate", or "Hard"), and "targetBloom".
-4. Novelty Setting is "${noveltySetting}": DO NOT copy or repeat questions from Previous Year Question Papers. Create fresh problem instances, scenarios, and conceptual variations grounded strictly in the syllabus and unit notes.
-5. Output ONLY valid JSON in this exact format:
-{
-  "analysisSummary": "Brief summary of how syllabus, unit notes, and difficulty split were applied",
-  "questions": [
-    {
-      "slotKey": "1",
-      "text": "Full question text...",
-      "difficulty": "Easy" | "Moderate" | "Hard",
-      "bloom": "Remember" | "Understand" | "Apply" | "Analyze" | "Evaluate" | "Create",
-      "co": "CO1",
-      "topic": "Specific topic from syllabus",
-      "source": "Concept Synthesis" | "Faculty Question Bank"
-    }
-  ]
-}`;
+  const skillGuide = loadExamPaperSkillInstructions();
+  const systemPrompt = `${skillGuide}\n\nFollow ALL rules above strictly and output ONLY valid JSON matching the Output JSON Contract.`;
 
-  const userPrompt = `SUBJECT: ${subject.code} - ${subject.name} (Reg ${subject.regulation})
-UNITS INCLUDED: ${selectedUnits.map((u) => `Unit ${u} (${subject.units?.find((x) => x.number === u)?.name || ''})`).join('; ')}
-DIFFICULTY SPLIT TARGETS: Easy=${difficultyTargets.Easy} questions, Moderate=${difficultyTargets.Moderate} questions, Hard=${difficultyTargets.Hard} questions.
-
-=== SYLLABUS ===
-${syllabusDocs || subject.units?.map((u) => `Unit ${u.number}: ${u.name}`).join('\n')}
-
-=== UNIT-WISE NOTES ===
-${unitNotesDocs || 'Use syllabus concepts and standard academic depth for each unit.'}
-
-=== REFERENCE QUESTION BANK ===
-${subjectBankSnippet || 'No existing repository items.'}
-${bankMaterials}
-
-=== PREVIOUS YEAR QUESTION PAPERS (AVOID REPEATING) ===
-${prevPaperDocs || 'None attached yet.'}
-
-=== REQUIRED PAPER SLOTS (${slots.length} items) ===
-${JSON.stringify(
-  slots.map((s) => ({
+  const slotPayload = slots.map((s) => ({
     slotKey: s.slotKey,
     section: s.section,
     marks: s.marks,
     unit: s.unit,
     unitTitle: s.unitTitle,
+    suggestedTopic: s.assignedTopic,
     targetDifficulty: s.targetDifficulty,
     targetBloom: s.targetBloom
-  })),
-  null,
-  2
-)}`;
+  }));
 
-  let aiQuestionsMap = new Map();
+  const userPrompt = `SUBJECT: ${subject.code} - ${subject.name} (Reg ${subject.regulation})
+NOVELTY MODE: ${noveltySetting} (Zero tolerance for one-word-swap clones)
+UNITS INCLUDED: ${selectedUnits.map((u) => `Unit ${u} (${subject.units?.find((x) => x.number === u)?.name || ''})`).join('; ')}
+DIFFICULTY TARGETS: Easy=${difficultyTargets.Easy}, Moderate=${difficultyTargets.Moderate}, Hard=${difficultyTargets.Hard}.
+
+=== SYLLABUS & EXTRACTED UNIT TOPICS ===
+${syllabusDocs || subject.units?.map((u) => `Unit ${u.number}: ${u.name}`).join('\n')}
+
+=== UNIT-WISE NOTES ===
+${unitNotesDocs || 'Synthesize domain-grounded scenarios and worked problems from the syllabus topics.'}
+
+=== EXISTING QUESTIONS TO AVOID PARAPHRASING (DO NOT REUSE OR TWEAK 1-3 WORDS) ===
+${subjectBankSnippet || 'No repository items.'}
+${bankMaterials}
+${prevPaperDocs || 'No previous papers attached.'}
+
+=== REQUIRED PAPER SLOTS (${slots.length} items) ===
+${JSON.stringify(slotPayload, null, 2)}`;
+
+  const aiQuestionsMap = new Map();
   let analysisSummary = '';
-  let usedProvider = 'offline-blueprint-synthesizer';
+  let usedProvider = 'skill-md-synthesizer';
+  const genAiConfig = { ...aiConfig, temperature: 0.72 };
 
+  const prevLines = prevPaperDocs.split(/\r?\n/).filter((l) => l.length > 20);
+  const bankTexts = [
+    ...questionBank.map((q) => q.text),
+    ...bankMaterials.split(/\r?\n/).filter((l) => l.length > 20)
+  ];
+  const minSimilarityCutoff =
+    noveltySetting === 'Maximum' ? 0.38 : noveltySetting === 'High' ? 0.45 : 0.55;
+
+  let llmOnline = false;
   try {
-    const { parsed, provider } = await invokeLogicalAI(systemPrompt, userPrompt, aiConfig);
+    const { parsed, provider } = await invokeLogicalAI(systemPrompt, userPrompt, genAiConfig);
+    llmOnline = true;
     usedProvider = provider;
     analysisSummary = parsed.analysisSummary || '';
     if (Array.isArray(parsed.questions)) {
@@ -631,42 +802,106 @@ ${JSON.stringify(
       }
     }
   } catch (err) {
-    analysisSummary = `Generated via deterministic blueprint engine (${err.message}).`;
+    analysisSummary = `Generated via SKILL.md syllabus synthesizer (${err.message}).`;
   }
 
-  // Merge AI output with guaranteed slot structure & fallback from Question Bank / Syllabus synthesis
-  const prevLines = prevPaperDocs.split(/\r?\n/).filter((l) => l.length > 20);
-  const usedTexts = new Set();
+  // Validate originality (reject 1-word swaps & duplicate stems) and repair flagged slots via 1 targeted LLM retry if LLM is online
+  const acceptedSoFar = [];
+  const rejectedSlots = [];
+
+  for (const slot of slots) {
+    const aiItem = aiQuestionsMap.get(slot.slotKey);
+    if (!aiItem?.text) {
+      rejectedSlots.push({ slot, reason: 'Missing from initial LLM output' });
+      continue;
+    }
+    const check = checkQuestionOriginality(aiItem.text, {
+      previousLines: prevLines,
+      bankTexts,
+      acceptedTexts: acceptedSoFar,
+      cutoff: minSimilarityCutoff
+    });
+    if (!check.ok) {
+      aiQuestionsMap.delete(slot.slotKey);
+      rejectedSlots.push({ slot, reason: check.reason, avoidText: aiItem.text });
+    } else {
+      acceptedSoFar.push(aiItem.text.trim());
+    }
+  }
+
+  if (llmOnline && rejectedSlots.length > 0 && rejectedSlots.length <= slots.length) {
+    try {
+      const repairPrompt = `Rewrite ONLY these slots because earlier drafts violated anti-paraphrase or stem-diversity rules in SKILL.md:\n${JSON.stringify(
+        rejectedSlots.map(({ slot, reason, avoidText }) => ({
+          slotKey: slot.slotKey,
+          marks: slot.marks,
+          unit: slot.unit,
+          suggestedTopic: slot.assignedTopic,
+          targetDifficulty: slot.targetDifficulty,
+          targetBloom: slot.targetBloom,
+          rejectionReason: reason,
+          avoidText: avoidText || ''
+        })),
+        null,
+        2
+      )}`;
+      const { parsed: repairParsed } = await invokeLogicalAI(systemPrompt, repairPrompt, {
+        ...aiConfig,
+        temperature: 0.85
+      });
+      if (Array.isArray(repairParsed?.questions)) {
+        for (const item of repairParsed.questions) {
+          if (!item?.slotKey || !item?.text) continue;
+          const check = checkQuestionOriginality(item.text, {
+            previousLines: prevLines,
+            bankTexts,
+            acceptedTexts: acceptedSoFar,
+            cutoff: minSimilarityCutoff
+          });
+          if (check.ok) {
+            aiQuestionsMap.set(String(item.slotKey), item);
+            acceptedSoFar.push(item.text.trim());
+          }
+        }
+      }
+    } catch {
+      // Fall through cleanly to grounded syllabus synthesizer for remaining slots
+    }
+  }
+
+  const finalAcceptedTexts = [];
 
   const finalQuestions = slots.map((slot, index) => {
     const aiItem = aiQuestionsMap.get(slot.slotKey);
     let qText = aiItem?.text?.trim();
-    let qSource = aiItem?.source || 'Concept Synthesis';
+    const qSource = 'Concept Synthesis';
+
+    if (qText) {
+      const recheck = checkQuestionOriginality(qText, {
+        previousLines: prevLines,
+        bankTexts,
+        acceptedTexts: finalAcceptedTexts,
+        cutoff: minSimilarityCutoff
+      });
+      if (!recheck.ok) qText = '';
+    }
 
     if (!qText) {
-      // Fallback: pick matching unused question from bank or synthesize from unit title/notes
-      const match = questionBank.find(
-        (q) =>
-          q.subjectCode === subject.code &&
-          q.unit === slot.unit &&
-          !usedTexts.has(q.text) &&
-          (q.difficulty === slot.targetDifficulty || q.marks === slot.marks)
-      );
-      if (match) {
-        qText = match.text;
-        qSource = match.source;
-      } else {
-        const prefix =
-          slot.targetDifficulty === 'Easy'
-            ? 'Define and explain the core principles of'
-            : slot.targetDifficulty === 'Hard'
-              ? 'Analyze, design, and prove the formal properties of'
-              : 'Illustrate and apply the methodology for';
-        qText = `${prefix} ${slot.unitTitle} in ${subject.name} with a concrete example (${slot.marks} Marks).`;
-        qSource = 'Concept Synthesis';
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const candidate = synthesizeGroundedFallback(slot, subject, slot.assignedTopic, index + attempt * 2);
+        const check = checkQuestionOriginality(candidate, {
+          previousLines: prevLines,
+          bankTexts,
+          acceptedTexts: finalAcceptedTexts,
+          cutoff: 0.58
+        });
+        if (check.ok || attempt === 4) {
+          qText = candidate;
+          break;
+        }
       }
     }
-    usedTexts.add(qText);
+    finalAcceptedTexts.push(qText);
 
     // Compute novelty vs previous papers & existing bank
     let maxOverlap = 0;
@@ -678,7 +913,7 @@ ${JSON.stringify(
       const sim = computeTextSimilarity(qText, bq.text);
       if (sim > maxOverlap && bq.text !== qText) maxOverlap = sim;
     }
-    const noveltyScore = Math.max(70, Math.min(99, Math.round((1 - maxOverlap * 0.7) * 100)));
+    const noveltyScore = Math.max(72, Math.min(99, Math.round((1 - maxOverlap * 0.75) * 100)));
 
     return {
       questionNumber: slot.questionNumber,
@@ -698,7 +933,7 @@ ${JSON.stringify(
       importance: 'Important',
       bloom: aiItem?.bloom || slot.targetBloom,
       co: aiItem?.co || `CO${slot.unit}`,
-      topic: aiItem?.topic || slot.unitTitle,
+      topic: aiItem?.topic || slot.assignedTopic || slot.unitTitle,
       noveltyScore,
       duplicateRisk: maxOverlap > 0.65 ? 'High' : maxOverlap > 0.4 ? 'Medium' : 'Low',
       source: qSource,
@@ -717,7 +952,7 @@ ${JSON.stringify(
 
   return {
     provider: usedProvider,
-    analysisSummary,
+    analysisSummary: analysisSummary || 'Generated paper strictly governed by exam-paper-generator SKILL.md.',
     difficultyTargets,
     actualBreakdown: breakdown,
     questions: finalQuestions
@@ -725,7 +960,7 @@ ${JSON.stringify(
 }
 
 /**
- * Regenerates a single question in an exam paper using Ollama / Cloud Fallback.
+ * Regenerates a single question governed by SKILL.md rules.
  */
 export async function regenerateSingleQuestionWithAI({
   question,
@@ -740,49 +975,84 @@ export async function regenerateSingleQuestionWithAI({
     .map((m) => `[${m.materialType.toUpperCase()}] ${String(m.extractedText || '').slice(0, 1500)}`)
     .join('\n');
 
-  const systemPrompt = `You are a University Exam Cell AI Question Rewriter.
-Generate ONE fresh replacement question keeping the same Unit, Marks, Difficulty, and CO, while resolving the reviewer's reason.
-Return ONLY valid JSON:
+  const skillGuide = loadExamPaperSkillInstructions();
+  const systemPrompt = `${skillGuide}
+
+TASK: Generate ONE genuinely original replacement question keeping the same Unit, Marks, Difficulty, and CO.
+NEVER tweak 1-4 words of the previous question. Return ONLY valid JSON:
 {
-  "text": "New replacement question text",
-  "topic": "Specific topic",
+  "text": "Fresh replacement question text",
+  "topic": "Specific syllabus subtopic",
   "bloom": "Remember" | "Understand" | "Apply" | "Analyze" | "Evaluate" | "Create"
 }`;
 
   const userPrompt = `Subject: ${question.subjectCode} - ${question.subjectName}
 Unit: Unit ${question.unit} (${question.unitTitle})
 Marks: ${question.marks} | Difficulty: ${question.difficulty} | Bloom: ${question.bloom} | CO: ${question.co}
-Previous Question (TO REPLACE): "${question.text}"
+Previous Question (DO NOT PARAPHRASE OR TWEAK 1-3 WORDS): "${question.text}"
 Reason for Replacement: ${reason}
-Custom Reviewer Instruction: ${customInstruction || 'Make it fresh and distinct from previous papers.'}
+Custom Reviewer Instruction: ${customInstruction || 'Use a new syllabus subtopic, scenario, or worked trace.'}
 
 Context:
 ${contextSnippet || 'Standard university syllabus.'}`;
 
+  const existingTexts = [question.text, ...existingQuestions.map((eq) => eq.text)].filter(Boolean);
+
   try {
-    const { parsed, provider } = await invokeLogicalAI(systemPrompt, userPrompt, aiConfig);
-    const newText = parsed.text?.trim() || question.text;
+    const { parsed, provider } = await invokeLogicalAI(systemPrompt, userPrompt, {
+      ...aiConfig,
+      temperature: 0.8
+    });
+    const candidate = parsed.text?.trim() || '';
+    const check = checkQuestionOriginality(candidate, { previousLines: existingTexts, cutoff: 0.45 });
+    const finalText = check.ok
+      ? candidate
+      : synthesizeGroundedFallback(
+          {
+            questionNumber: question.questionNumber || 1,
+            marks: question.marks,
+            unit: question.unit,
+            unitTitle: question.unitTitle
+          },
+          { name: question.subjectName },
+          customInstruction?.trim() || question.topic || question.unitTitle,
+          Date.now() % 5
+        );
+
     let maxSim = 0;
     for (const eq of existingQuestions) {
-      const s = computeTextSimilarity(newText, eq.text);
+      const s = computeTextSimilarity(finalText, eq.text);
       if (s > maxSim) maxSim = s;
     }
+
     return {
-      text: newText,
+      text: finalText,
       topic: parsed.topic || question.topic,
       bloom: parsed.bloom || question.bloom,
       noveltyScore: Math.max(85, Math.min(99, Math.round((1 - maxSim) * 100))),
-      provider
+      provider: check.ok ? provider : `${provider}+skill-md-synthesizer`
     };
   } catch {
+    const synthesized = customInstruction?.trim()
+      ? `${customInstruction.trim()} — analyze the mechanism, boundary conditions, and practical trade-offs in ${question.unitTitle}.`
+      : synthesizeGroundedFallback(
+          {
+            questionNumber: question.questionNumber || 1,
+            marks: question.marks,
+            unit: question.unit,
+            unitTitle: question.unitTitle
+          },
+          { name: question.subjectName },
+          question.topic || question.unitTitle,
+          Date.now() % 5
+        );
+
     return {
-      text: customInstruction?.trim()
-        ? `${customInstruction.trim()} (${question.unitTitle} — ${question.marks} Marks)`
-        : `Formulate and solve an original ${question.difficulty.toLowerCase()}-level problem on ${question.topic} (${question.unitTitle}) demonstrating ${question.bloom.toLowerCase()} skills.`,
+      text: synthesized,
       topic: question.topic,
       bloom: question.bloom,
       noveltyScore: 95,
-      provider: 'local-regenerator'
+      provider: 'skill-md-synthesizer'
     };
   }
 }
