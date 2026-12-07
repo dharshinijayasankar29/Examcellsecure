@@ -97,7 +97,11 @@ export const ExamPapersView: React.FC = () => {
   return (
     <div className="exam-papers-module-container">
       {/* Page Header */}
+<<<<<<< HEAD
       <div className="ep-header-row no-print">
+=======
+      <div className="ep-header-row">
+>>>>>>> a66d7b6012802f8331f885407bbf36fa00899106
         <div>
           <h2 className="ep-page-title">
             <Layers size={20} className="text-blue-600" />
@@ -318,7 +322,11 @@ export const ExamPapersView: React.FC = () => {
 
       {/* Unified Step Progress Bar (Steps 1..8) */}
       {currentStep > 0 && (
+<<<<<<< HEAD
         <div className="unified-stepper-wrap no-print">
+=======
+        <div className="unified-stepper-wrap">
+>>>>>>> a66d7b6012802f8331f885407bbf36fa00899106
           <div className="unified-stepper" role="navigation" aria-label="Exam paper steps">
             {unifiedSteps.map((s, idx) => {
               const isDone = currentStep > s.num;
