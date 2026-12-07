@@ -25,8 +25,8 @@ const upload = multer({
 });
 
 const endpoint = process.env.VITE_APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1';
-const projectId = process.env.VITE_APPWRITE_PROJECT_ID || '';
-const databaseId = process.env.VITE_APPWRITE_DATABASE_ID || '';
+const projectId = process.env.VITE_APPWRITE_PROJECT_ID || '6aaff268003934c70324';
+const databaseId = process.env.VITE_APPWRITE_DATABASE_ID || '6b16b46f00122095fae4';
 const bucketId = process.env.VITE_APPWRITE_BUCKET_ID || 'examcell_documents';
 const apiKey = process.env.APPWRITE_API_KEY || '';
 

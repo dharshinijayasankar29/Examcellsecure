@@ -2,8 +2,8 @@ import { Client, Account, Databases, Storage, ID, Query } from 'appwrite';
 
 export const APPWRITE_CONFIG = {
   endpoint: import.meta.env.VITE_APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1',
-  projectId: import.meta.env.VITE_APPWRITE_PROJECT_ID || '',
-  databaseId: import.meta.env.VITE_APPWRITE_DATABASE_ID || '',
+  projectId: import.meta.env.VITE_APPWRITE_PROJECT_ID || '6aaff268003934c70324',
+  databaseId: import.meta.env.VITE_APPWRITE_DATABASE_ID || '6b16b46f00122095fae4',
   bucketId: import.meta.env.VITE_APPWRITE_BUCKET_ID || 'examcell_documents',
   collections: {
     users: import.meta.env.VITE_APPWRITE_COL_USERS || 'users_profile',
